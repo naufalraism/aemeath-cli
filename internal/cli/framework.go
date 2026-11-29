@@ -13,7 +13,7 @@ import (
 // with. "aemeath new" writes it into go.mod, and "aemeath generate" refuses a
 // project on an older release, whose API the generated code may not match.
 // Raise it with every CLI release that needs a newer framework.
-const frameworkVersion = "v0.17.0"
+const frameworkVersion = "v0.19.0"
 
 var (
 	requireAemeathRe = regexp.MustCompile(`(?m)^\s*(?:require\s+)?github\.com/naufalraism/aemeath\s+(v\S+)`)
