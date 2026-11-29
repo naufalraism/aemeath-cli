@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## [0.7.1] - 2026-11-29
+
+Needs framework **v0.19.0** or later for `aemeath generate`; `aemeath new` writes it into `go.mod`.
+
+- **New projects require framework v0.19.0** (was v0.17.0). v0.18.0 and v0.19.0 keep the values of SQL statements (e-mail addresses, password hashes) out of the database log, which a project with a database writes when a statement fails; v0.19.0 also refuses an `example` tag that does not fit its field. In an existing project: `go get github.com/naufalraism/aemeath@v0.19.0`, then `go mod tidy`.
+
+- Tests for code no test ran: the `ts` command as a user runs it (flags, the directory it builds, what it prints), the exit code of `Execute`, a failed replace in `atomicWrite` leaving no temporary file, and `aemeath dev` killing a server that ignores the request to stop once the grace period is over. Each test was checked by breaking the code. Coverage 83.4% → 85.0% of statements.
+
 ## [0.7.0] - 2026-11-26
 
 Needs framework **v0.17.0** or later: `aemeath new` now writes it into `go.mod`; in an existing project run `go get github.com/naufalraism/aemeath@v0.17.0` before `aemeath generate`, which now checks it.
