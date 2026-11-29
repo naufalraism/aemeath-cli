@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Tests for code no test ran: the `ts` command as a user runs it (flags, the directory it builds, what it prints), the exit code of `Execute`, a failed replace in `atomicWrite` leaving no temporary file, and `aemeath dev` killing a server that ignores the request to stop once the grace period is over. Each test was checked by breaking the code. Coverage 83.4% → 85.0% of statements.
+
 ## [0.7.0] - 2026-11-26
 
 Needs framework **v0.17.0** or later: `aemeath new` now writes it into `go.mod`; in an existing project run `go get github.com/naufalraism/aemeath@v0.17.0` before `aemeath generate`, which now checks it.
