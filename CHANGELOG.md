@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The CLI docs show the real output, checked by a test.** The framework's `docs/cli` pages now show the files of a new project for every template and what each kind of `generate` prints and writes. `TestFrameworkDocsShowTheRealOutput` runs the commands and fails when the docs differ, show something the commands do not produce, or leave an example out; `-update-framework-docs` rewrites them. CI runs it against the framework's `main`.
+
 ## [0.7.2] - 2026-11-30
 
 `aemeath new` writes framework **v0.24.0**; `aemeath generate` still needs **v0.19.0** or later.
