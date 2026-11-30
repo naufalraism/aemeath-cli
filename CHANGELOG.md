@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **CI runs on Node.js 24 actions.** `actions/checkout` v7, `goreleaser/goreleaser-action` v7 and `golangci/golangci-lint-action` v9 replace the versions that ran on Node.js 20, which GitHub marks deprecated in every run. `actions/setup-go` v6 already ran on Node.js 24.
+
 ## [0.7.1] - 2026-11-29
 
 Needs framework **v0.19.0** or later for `aemeath generate`; `aemeath new` writes it into `go.mod`.
