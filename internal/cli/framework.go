@@ -9,11 +9,16 @@ import (
 	"strings"
 )
 
-// frameworkVersion is the framework release this CLI's templates are tested
-// with. "aemeath new" writes it into go.mod, and "aemeath generate" refuses a
-// project on an older release, whose API the generated code may not match.
-// Raise it with every CLI release that needs a newer framework.
-const frameworkVersion = "v0.19.0"
+// frameworkVersion is the newest framework release this CLI's templates are
+// tested with. "aemeath new" writes it into go.mod, and the version error
+// below suggests it. Raise it with every framework release.
+const frameworkVersion = "v0.24.0"
+
+// minFrameworkVersion is the oldest release the generated code compiles
+// against: "aemeath generate" refuses a project on an older one. Raise it
+// only when the templates start to use an API that older releases lack, so
+// existing projects are not made to upgrade for nothing.
+const minFrameworkVersion = "v0.19.0"
 
 var (
 	requireAemeathRe = regexp.MustCompile(`(?m)^\s*(?:require\s+)?github\.com/naufalraism/aemeath\s+(v\S+)`)
@@ -21,7 +26,7 @@ var (
 )
 
 // checkFramework returns an error when root/go.mod requires a framework
-// release older than frameworkVersion. A project that replaces the framework
+// release older than minFrameworkVersion. A project that replaces the framework
 // with a local checkout, or does not require it yet, is not checked.
 func checkFramework(root string) error {
 	src, err := os.ReadFile(filepath.Join(root, "go.mod"))
@@ -32,8 +37,8 @@ func checkFramework(root string) error {
 	if m == nil {
 		return nil
 	}
-	if v := string(m[1]); versionLess(v, frameworkVersion) {
-		return fmt.Errorf("this project uses Aemeath %s, and the code this CLI generates needs %s or later; run: go get github.com/naufalraism/aemeath@%s (then go mod tidy), or use an older aemeath CLI", v, frameworkVersion, frameworkVersion)
+	if v := string(m[1]); versionLess(v, minFrameworkVersion) {
+		return fmt.Errorf("this project uses Aemeath %s, and the code this CLI generates needs %s or later; run: go get github.com/naufalraism/aemeath@%s (then go mod tidy), or use an older aemeath CLI", v, minFrameworkVersion, frameworkVersion)
 	}
 	return nil
 }
