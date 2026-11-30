@@ -97,3 +97,28 @@ func TestCompareVersions(t *testing.T) {
 		}
 	}
 }
+
+// "aemeath new" writes the newest framework release the templates are tested
+// with (v0.24.0, which removed only APIs the generated code never uses), but
+// "aemeath generate" still takes a project on any release from v0.19.0: the
+// generated code compiles there, and refusing it would make every existing
+// project upgrade for nothing.
+func TestNewWritesTheNewestFrameworkAndGenerateKeepsTheOldMinimum(t *testing.T) {
+	target := filepath.Join(t.TempDir(), "demo")
+	if out, err := runNewForTest(t, target, "api"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if want := "require github.com/naufalraism/aemeath v0.24.0"; !strings.Contains(read(t, target, "go.mod"), want) {
+		t.Errorf("go.mod lacks %q:\n%s", want, read(t, target, "go.mod"))
+	}
+	for _, v := range []string{"v0.19.0", "v0.23.0"} {
+		dir := projectWith(t, "module example.com/shop\n\ngo 1.27\n\nrequire github.com/naufalraism/aemeath "+v+"\n")
+		if err := generateResource(&bytes.Buffer{}, resourceOpts{Root: dir, Name: "Product"}); err != nil {
+			t.Errorf("a project on %s: %v", v, err)
+		}
+	}
+	dir := projectWith(t, "module example.com/shop\n\ngo 1.27\n\nrequire github.com/naufalraism/aemeath v0.18.0\n")
+	if err := generateResource(&bytes.Buffer{}, resourceOpts{Root: dir, Name: "Product"}); err == nil || !strings.Contains(err.Error(), "v0.19.0 or later") {
+		t.Errorf("a project on v0.18.0: err = %v, want one asking for v0.19.0 or later", err)
+	}
+}

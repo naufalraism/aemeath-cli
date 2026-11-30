@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## [0.7.2] - 2026-11-30
+
+`aemeath new` writes framework **v0.24.0**; `aemeath generate` still needs **v0.19.0** or later.
+
+- **New projects start on framework v0.24.0** (was v0.19.0), with the security fixes of v0.19.1 to v0.23.0: NUL and invalid UTF-8 are a 400 instead of a PostgreSQL 500, request smuggling through `Transfer-Encoding`, more PHP upload extensions, a cap on the clients `RateLimiter` tracks, and more. v0.24.0 removes only deprecated APIs that the generated code never used.
+- **`aemeath generate` keeps accepting projects on v0.19.0 and later.** The version written by `new` and the oldest version `generate` accepts were one constant; raising it would have made every project on v0.19.0 to v0.23.0 upgrade before it could generate code, though the generated code compiles there. The templates have not changed since 0.7.1, which was tested against v0.19.0.
 - **CI runs on Node.js 24 actions.** `actions/checkout` v7, `goreleaser/goreleaser-action` v7 and `golangci/golangci-lint-action` v9 replace the versions that ran on Node.js 20, which GitHub marks deprecated in every run. `actions/setup-go` v6 already ran on Node.js 24.
 
 ## [0.7.1] - 2026-11-29
