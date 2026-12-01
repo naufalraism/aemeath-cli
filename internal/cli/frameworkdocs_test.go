@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/naufalraism/aemeath-cli/internal/apidiff"
 )
 
 var updateFrameworkDocs = flag.Bool("update-framework-docs", false,
@@ -86,6 +88,27 @@ func TestFrameworkDocsShowTheRealOutput(t *testing.T) {
 	}
 }
 
+// The version table of docs/cli/upgrade.md names the framework versions
+// this CLI writes and accepts.
+func TestFrameworkDocsNameTheFrameworkVersions(t *testing.T) {
+	fw := os.Getenv("AEMEATH_FRAMEWORK_DIR")
+	if fw == "" {
+		t.Skip("set AEMEATH_FRAMEWORK_DIR to a checkout of github.com/naufalraism/aemeath to run this test")
+	}
+	src, err := os.ReadFile(filepath.Join(fw, "docs", "cli", "upgrade.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range []string{
+		"| Written by `aemeath new` | " + frameworkVersion + " |",
+		"| Oldest accepted by `aemeath generate` | " + minFrameworkVersion + " |",
+	} {
+		if !strings.Contains(string(src), row) {
+			t.Errorf("docs/cli/upgrade.md lacks the row %q", row)
+		}
+	}
+}
+
 var docExampleRe = regexp.MustCompile("(?m)^<!-- aemeath-cli: ([^>]+?) -->\n```([a-z]*)\n((?s:.*?))```$")
 
 func sortedKeys(m map[string]string) []string {
@@ -157,7 +180,35 @@ func cliDocExamples(t *testing.T) map[string]string {
 	tst := newDocProject(t, "api")
 	runInProject(t, tst, "generate", "api", "Product", "--no-test")
 	ex["out generate test Product"] = runInProject(t, tst, "generate", "test", "Product")
+
+	// What "routes" prints for a small users API, and what "dev" prints
+	// when a change removes login, adds a required field and an endpoint
+	// (the same change as the README's example).
+	var routes bytes.Buffer
+	doc := `{"paths":{"/users":{"get":{"summary":"List users"},"post":{"summary":"Create a user"}},` +
+		`"/users/{id}":{"get":{"summary":"Get a user","security":[{"bearerAuth":[]}]}}}}`
+	if err := printRoutes(&routes, []byte(doc)); err != nil {
+		t.Fatal(err)
+	}
+	ex["out routes"] = trimLines(routes.String())
+	before := usersDoc(true, "name")
+	after := strings.Replace(usersDoc(false, "name", "phone"), `"paths":{`, `"paths":{"/stats":{"get":{"responses":{"200":{"description":"OK"}}}},`, 1)
+	changes, err := apidiff.Compare([]byte(before), []byte(after))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ex["out dev summary"] = apidiff.Summary(changes, 15)
 	return ex
+}
+
+// trimLines drops the spaces tabwriter leaves at the end of lines, which
+// Markdown editors remove.
+func trimLines(s string) string {
+	lines := strings.Split(s, "\n")
+	for i, l := range lines {
+		lines[i] = strings.TrimRight(l, " ")
+	}
+	return strings.Join(lines, "\n")
 }
 
 // newDocProject runs "aemeath new my-app -t <template> --no-tidy" in a

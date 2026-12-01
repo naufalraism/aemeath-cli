@@ -103,7 +103,7 @@ jobs:
         AEMEATH_FRAMEWORK_DIR: ${{ github.workspace }}/.framework
         AEMEATH_TEST_POSTGRES_URL: postgres://postgres:postgres@localhost:5432/generated_test?sslmode=disable
         AEMEATH_TEST_MYSQL_URL: root:root@tcp(localhost:3306)/generated_test
-      run: go test ./internal/cli -run 'TestGeneratedProjectsBuild|TestFrameworkDocsShowTheRealOutput' -v
+      run: go test ./internal/cli -run 'TestGeneratedProjectsBuild|TestFrameworkDocs' -v
 
   release-config:
     name: GoReleaser configuration
