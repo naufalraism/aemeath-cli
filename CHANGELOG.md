@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **`aemeath upgrade`** shows the newest framework and CLI (asked from the Go module proxy, as `go get` does) and the "Breaking changes", "Security" and "Upgrading" notes of the framework releases in between; it changes nothing (`--check` is the same). `--apply` upgrades the project's framework to the version this CLI is tested with (or `--to vX.Y.Z`; never a downgrade), runs `go mod tidy`, builds, rewrites `web/src/api` when the project has it, and runs the tests. It warns about uncommitted changes, and tells you to upgrade the CLI first when a newer framework exists than the CLI knows.
 - **`aemeath info`** shows the facts for a bug report: the CLI version and the framework versions it is tested with, Go, the framework version the project requires (or that it is a local checkout), its template and database, the generated TypeScript files and, for a project with `web/`, Node and npm. It checks and fetches nothing.
 - **`aemeath version`**, the same as `--version` and `-v`, for those used to `go version`.
 - **`aemeath routes`** lists the API: method, path, whether the route requires login (`RequireAuth`) and its summary, with a count. `--json` prints the OpenAPI document. Routes registered with `app.Handle` are not in the document and not listed. Needs framework v0.25.0 or later.
