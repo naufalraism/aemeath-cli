@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **`aemeath info`** shows the facts for a bug report: the CLI version and the framework versions it is tested with, Go, the framework version the project requires (or that it is a local checkout), its template and database, the generated TypeScript files and, for a project with `web/`, Node and npm. It checks and fetches nothing.
+- **`aemeath version`**, the same as `--version` and `-v`, for those used to `go version`.
 - **`aemeath routes`** lists the API: method, path, whether the route requires login (`RequireAuth`) and its summary, with a count. `--json` prints the OpenAPI document. Routes registered with `app.Handle` are not in the document and not listed. Needs framework v0.25.0 or later.
 - **`aemeath dev` says what changed in the API.** After each rebuild it compares the app's OpenAPI document with the previous build's and prints what changed, most serious first: a route that no longer requires login, a change that breaks clients (a new required field, a stricter rule, a removed response field or endpoint), what to check, and what is new. Nothing is printed when the API did not change. It needs framework v0.25.0 or later, which writes the document (`AEMEATH_OPENAPI_OUT`); with an older framework `dev` says so once. `--no-summary` turns it off.
 - **`--no-zod` for `aemeath ts` and `aemeath dev --ts-out`:** `schemas.ts` is not written, for a frontend without the `zod` package (Vue, Svelte, plain TypeScript); `client.ts` and `hooks.ts` do not need it. `aemeath new --no-zod` is refused with where to use it instead: the fullstack template uses Zod for its form.

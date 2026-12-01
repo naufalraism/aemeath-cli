@@ -44,7 +44,7 @@ func newRootCmd() *cobra.Command {
 		Version:       resolveVersion(),
 		SilenceErrors: false,
 	}
-	root.AddCommand(newNewCmd(), newDevCmd(), newTSCmd(), newGenerateCmd(), newRoutesCmd())
+	root.AddCommand(newNewCmd(), newDevCmd(), newTSCmd(), newGenerateCmd(), newRoutesCmd(), newInfoCmd(), newVersionCmd())
 	return root
 }
 
