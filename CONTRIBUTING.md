@@ -46,6 +46,12 @@ AEMEATH_FRAMEWORK_DIR=$(cd ../aemeath && pwd) go test ./internal/cli -run TestGe
 
 On Windows PowerShell: `$env:AEMEATH_FRAMEWORK_DIR = (Resolve-Path ..\aemeath).Path` before `go test`.
 
+The CLI pages of the documentation live in the framework repository (`docs/cli`) and show what `new` writes and what every kind of `generate` prints and writes. `TestFrameworkDocsShowTheRealOutput` runs the commands and compares; it needs the same `AEMEATH_FRAMEWORK_DIR`, and CI runs it too. After changing a template, rewrite the examples in the framework checkout and open a pull request there as well, merged first, since CI checks against the framework's `main`:
+
+```bash
+AEMEATH_FRAMEWORK_DIR=$(cd ../aemeath && pwd) go test ./internal/cli -run TestFrameworkDocsShowTheRealOutput -update-framework-docs
+```
+
 ## Pull requests
 
 1. Open an issue first for anything larger than a bug fix, so we can agree on the design.

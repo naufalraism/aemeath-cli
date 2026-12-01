@@ -155,6 +155,19 @@ func TestGeneratedProjectsBuild(t *testing.T) {
 					t.Fatalf("%s: %v", g.what, err)
 				}
 			}
+			// The database handlers must treat SQL in a request as data: attack
+			// them (testdata/sqlattack_test.go.txt) on every database. With
+			// AEMEATH_TEST_POSTGRES_URL or AEMEATH_TEST_MYSQL_URL that is the
+			// real server.
+			if withDB || tc.addDB != "" {
+				attack, err := os.ReadFile(filepath.Join("testdata", "sqlattack_test.go.txt"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(root, "handlers", "orderitem_sqlattack_test.go"), attack, 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
 			// The time limit of a generated job only works if its method matches the
 			// framework's interface. Older frameworks have no such interface; there the method is unused.
 			if fileExists(filepath.Join(framework, "jobs", "jobs.go")) {
