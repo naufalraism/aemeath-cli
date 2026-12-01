@@ -33,6 +33,8 @@ You need the Go version in `go.mod`. `go test -short ./...` skips the slow tests
 | `internal/cli/generate.go`, `wire.go`, `register.go` | `aemeath generate` and how new code and plugins are wired into `main.go` |
 | `internal/cli/dev.go`, `proc_*.go` | `aemeath dev`: watching, rebuilding and restarting the server |
 | `internal/cli/ts.go` | `aemeath ts`: writing the TypeScript client |
+| `internal/apidiff` | what `aemeath dev` says changed in the API between two builds |
+| `oracle` | a module of its own that checks `internal/apidiff` against oasdiff |
 | `internal/cli/templates` | the files the CLI writes into a project |
 
 ## Changing a template
@@ -50,6 +52,14 @@ The CLI pages of the documentation live in the framework repository (`docs/cli`)
 
 ```bash
 AEMEATH_FRAMEWORK_DIR=$(cd ../aemeath && pwd) go test ./internal/cli -run TestFrameworkDocsShowTheRealOutput -update-framework-docs
+```
+
+## Changing the API diff
+
+`internal/apidiff` compares the OpenAPI documents of two builds. Its own tests pin the messages; `oracle/` mutates a framework-generated document 2,000 times and checks that the diff and [oasdiff](https://github.com/oasdiff/oasdiff) agree on which endpoints each change breaks, apart from the differences listed in `knownDifferences`. It is a separate module so oasdiff does not end up in the CLI. CI runs it; locally:
+
+```bash
+cd oracle && go mod tidy && go test ./...
 ```
 
 ## Pull requests

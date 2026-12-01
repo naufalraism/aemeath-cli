@@ -33,6 +33,12 @@ var sqlPayloads = []string{
 // none runs, drops or changes anything.
 func TestOrderItemTreatsSQLInTheBodyAsData(t *testing.T) {
 	h := newOrderItemApp(t)
+	// The first write on a database that just started in CI can take
+	// seconds on its own (MySQL took 2.1s once), so one harmless row goes
+	// in before anything is timed.
+	if rec := sendOrderItem(h, "POST", "/order-items", `{"name":"warm up"}`); rec.Code != http.StatusCreated {
+		t.Fatalf("POST warm up: %d %s", rec.Code, rec.Body)
+	}
 	ids := map[string]string{}
 	for _, p := range sqlPayloads {
 		body, _ := json.Marshal(map[string]string{"name": p})
@@ -41,7 +47,10 @@ func TestOrderItemTreatsSQLInTheBodyAsData(t *testing.T) {
 		if rec.Code != http.StatusCreated {
 			t.Fatalf("POST %q: %d %s", p, rec.Code, rec.Body)
 		}
-		if d := time.Since(start); d > 2*time.Second {
+		// Only the sleep payloads are timed: if one ran, the request
+		// took at least the 3 seconds it asked for. Every other payload
+		// is checked by reading it back below.
+		if d := time.Since(start); strings.Contains(strings.ToLower(p), "sleep(3)") && d >= 3*time.Second {
 			t.Errorf("POST %q took %v: the payload ran", p, d)
 		}
 		var got struct {

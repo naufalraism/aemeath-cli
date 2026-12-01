@@ -44,6 +44,24 @@ jobs:
     - name: govulncheck
       run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 
+  apidiff-oracle:
+    name: The API diff of aemeath dev agrees with oasdiff
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+
+    - uses: actions/setup-go@v6
+      with:
+        go-version-file: go.mod
+
+    # oracle/ is a module of its own, so oasdiff and the framework stay out
+    # of the CLI's go.mod and binary; its go.sum is made here, not committed.
+    - name: Compare internal/apidiff with oasdiff on 2,000 mutated documents
+      working-directory: oracle
+      run: |
+        go mod tidy
+        go test -count=1 -v ./...
+
   generated-projects:
     name: Generated projects build against the framework
     runs-on: ubuntu-latest
@@ -85,7 +103,7 @@ jobs:
         AEMEATH_FRAMEWORK_DIR: ${{ github.workspace }}/.framework
         AEMEATH_TEST_POSTGRES_URL: postgres://postgres:postgres@localhost:5432/generated_test?sslmode=disable
         AEMEATH_TEST_MYSQL_URL: root:root@tcp(localhost:3306)/generated_test
-      run: go test ./internal/cli -run 'TestGeneratedProjectsBuild|TestFrameworkDocsShowTheRealOutput' -v
+      run: go test ./internal/cli -run 'TestGeneratedProjectsBuild|TestFrameworkDocs' -v
 
   release-config:
     name: GoReleaser configuration

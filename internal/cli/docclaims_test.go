@@ -19,7 +19,7 @@ import (
 func rootForTest(t *testing.T) *cobra.Command {
 	t.Helper()
 	root := &cobra.Command{Use: "aemeath", Version: "test"}
-	root.AddCommand(newNewCmd(), newGenerateCmd(), newTSCmd(), newDevCmd())
+	root.AddCommand(newNewCmd(), newGenerateCmd(), newTSCmd(), newDevCmd(), newRoutesCmd(), newDoctorCmd(), newUpgradeCmd(), newInfoCmd(), newVersionCmd())
 	return root
 }
 
@@ -42,8 +42,11 @@ func TestDocumentedFlagsExist(t *testing.T) {
 		"generate model":      {"force"},
 		"generate middleware": {"force"},
 		"generate docker":     {"force"},
-		"ts":                  {"out", "pkg"},
-		"dev":                 {"pkg", "delay", "ts-out"},
+		"ts":                  {"out", "pkg", "no-zod"},
+		"dev":                 {"pkg", "delay", "ts-out", "no-zod", "no-summary"},
+		"routes":              {"json", "pkg"},
+		"doctor":              {"online"},
+		"upgrade":             {"apply", "check", "to"},
 	} {
 		t.Run("documented flags of 'aemeath "+path+"'", func(t *testing.T) {
 			cmd := find(t, root, path)

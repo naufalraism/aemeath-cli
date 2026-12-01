@@ -80,7 +80,7 @@ func npmName(title string) string {
 
 func newNewCmd() *cobra.Command {
 	var module, replace, template, database string
-	var noTidy bool
+	var noTidy, noZod bool
 
 	cmd := &cobra.Command{
 		Use:   "new [project-name]",
@@ -98,6 +98,9 @@ Templates (--template):
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cmd.SilenceUsage = true
+			if noZod {
+				return noZodForNew(template)
+			}
 			return runNew(cmd, args[0], module, replace, template, database, noTidy)
 		},
 	}
@@ -106,7 +109,19 @@ Templates (--template):
 	cmd.Flags().StringVarP(&template, "template", "t", "api", "project template: "+templateNames())
 	cmd.Flags().StringVar(&database, "database", "", "database for the db and fullstack templates: "+databaseNames+" (default sqlite)")
 	cmd.Flags().BoolVar(&noTidy, "no-tidy", false, "do not run 'go mod tidy' after creating the project")
+	// Accepted only to explain where --no-zod belongs.
+	cmd.Flags().BoolVar(&noZod, "no-zod", false, "not for new: see 'aemeath ts --no-zod'")
+	_ = cmd.Flags().MarkHidden("no-zod")
 	return cmd
+}
+
+// noZodForNew explains why "new --no-zod" is refused.
+func noZodForNew(template string) error {
+	if template == "fullstack" {
+		return fmt.Errorf("the fullstack template uses Zod in web/src/App.tsx for its form, so it cannot be created without it; " +
+			"create the API with -t api or -t db and write the client with 'aemeath ts --no-zod' (or 'aemeath dev --ts-out <dir> --no-zod')")
+	}
+	return fmt.Errorf("--no-zod is for 'aemeath ts' and 'aemeath dev --ts-out': the %s template writes no TypeScript", template)
 }
 
 func runNew(cmd *cobra.Command, target, module, replace, template, database string, noTidy bool) error {

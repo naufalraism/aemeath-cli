@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -13,12 +14,16 @@ import (
 	"time"
 
 	"github.com/fsnotify/fsnotify"
+
+	"github.com/naufalraism/aemeath-cli/internal/apidiff"
 )
 
 type devOptions struct {
 	dir      string
 	pkg      string
 	tsOut    string // if set, the TypeScript files are regenerated here after every successful build
+	noZod    bool   // with tsOut: leave schemas.ts out
+	summary  bool   // after every successful build, say what changed in the API
 	debounce time.Duration
 	stdout   io.Writer
 	stderr   io.Writer
@@ -159,8 +164,22 @@ func runDev(ctx context.Context, opts devOptions) error {
 	r := &runner{dir: opts.dir, pkg: opts.pkg, bin: bin, stdout: opts.stdout, stderr: opts.stderr}
 	defer r.stop(5 * time.Second)
 
-	warnedLogFatal := false // say it once, not after every change
 	say := func(format string, a ...any) { outf(opts.stdout, format+"\n", a...) }
+	warnedLogFatal := false // say it once, not after every change
+	var lastAPI []byte      // the OpenAPI document of the last build, to compare with
+	summaryOff := ""        // why there is no summary (said once), or ""
+	if opts.summary {
+		// Only an Aemeath program knows the variables that make it write its
+		// API and exit; anything else would start serving.
+		switch v, replaced := projectFramework(opts.dir); {
+		case replaced:
+		case v == "":
+			summaryOff = "not an Aemeath project"
+		case versionLess(v, openAPIFramework):
+			summaryOff = "framework older than " + openAPIFramework
+			say("ℹ️  No API change summary: this project uses Aemeath %s; it needs %s or later (go get github.com/naufalraism/aemeath@%s).", v, openAPIFramework, frameworkVersion)
+		}
+	}
 
 	rebuild := func() {
 		say("🔨 Building ...")
@@ -175,18 +194,51 @@ func runDev(ctx context.Context, opts devOptions) error {
 			}
 			return
 		}
-		if opts.tsOut != "" {
-			note, err := generateTypeScript(ctx, r.bin, r.dir, opts.tsOut)
+		wantSummary := opts.summary && summaryOff == ""
+		if opts.tsOut != "" || wantSummary {
+			o := genOptions{outDir: opts.tsOut, noZod: opts.noZod}
+			if opts.tsOut == "" {
+				// Only for the summary: a program that is slow to reach Listen
+				// should not hold up the restart for long.
+				o.timeout = 10 * time.Second
+			}
+			res, err := generate(ctx, r.bin, r.dir, o)
 			switch {
 			case err != nil && ctx.Err() != nil:
 				return
-			case err != nil:
+			case err != nil && opts.tsOut != "":
 				say("⚠️  Could not update the TypeScript files (the server still restarts): %v", err)
+			case errors.Is(err, errGenTimeout):
+				// A slow startup would delay every restart: stop trying.
+				summaryOff = "the program takes too long to reach app.Listen"
+				say("ℹ️  No API change summary from now on: %s (more than %v); --no-summary hides this.", summaryOff, o.timeout)
+			case err != nil:
+				// Usually a panic at startup, shown again below by the server;
+				// the next build compares with the last API that worked.
+				say("ℹ️  No API change summary for this build: the program failed before app.Listen (%s).", firstLine(err.Error()))
 			default:
-				say("📝 TypeScript files up to date in %s", opts.tsOut)
-				if note != "" && !warnedLogFatal {
-					say("⚠️  %s", note)
+				if opts.tsOut != "" {
+					say("📝 TypeScript files up to date in %s", opts.tsOut)
+				}
+				if res.note != "" && !warnedLogFatal {
+					say("⚠️  %s", res.note)
 					warnedLogFatal = true
+				}
+				if wantSummary {
+					switch {
+					case res.openAPI == nil:
+						summaryOff = "the program wrote no OpenAPI document"
+						say("ℹ️  No API change summary: the program wrote no OpenAPI document (Aemeath %s or later writes it).", openAPIFramework)
+					case lastAPI != nil:
+						if changes, err := apidiff.Compare(lastAPI, res.openAPI); err == nil {
+							if s := apidiff.Summary(changes, 15); s != "" {
+								outf(opts.stdout, "%s", s)
+							}
+						}
+						lastAPI = res.openAPI
+					default:
+						lastAPI = res.openAPI
+					}
 				}
 			}
 		}
@@ -259,4 +311,10 @@ func runDev(ctx context.Context, opts devOptions) error {
 			say("⚠️  Watcher error: %v", err)
 		}
 	}
+}
+
+// firstLine keeps the first line of a message.
+func firstLine(s string) string {
+	line, _, _ := strings.Cut(s, "\n")
+	return line
 }
