@@ -82,7 +82,7 @@ Flags: `--force` overwrites existing files, `--no-wire` leaves `main.go` alone, 
 aemeath ts --out web/src/api
 ```
 
-Writes `client.ts`, `schemas.ts` (Zod) and `hooks.ts` (React Query) from your Go routes. The CLI builds your program and runs it with `AEMEATH_TS_OUT=<dir>`; `app.Listen` writes the files and exits. Files that did not change are left alone, so a bundler does not reload for nothing.
+Writes `client.ts`, `schemas.ts` (Zod) and `hooks.ts` (React Query) from your Go routes. `--no-zod` leaves `schemas.ts` out, for a frontend without the `zod` package: `client.ts` needs nothing and `hooks.ts` needs React Query. The CLI builds your program and runs it with `AEMEATH_TS_OUT=<dir>`; `app.Listen` writes the files and exits. Files that did not change are left alone, so a bundler does not reload for nothing.
 
 If it reports that the program "did not write" the files, check that `main` calls `app.Listen` and that your Aemeath version is recent. If it warns about `log.Fatal`, write `if err := app.Listen(addr); err != nil { log.Fatal(err) }`: `log.Fatal(app.Listen(addr))` exits with status 1 even after a clean shutdown.
 
@@ -92,12 +92,57 @@ If it reports that the program "did not write" the files, check that `main` call
 aemeath dev
 aemeath dev --pkg ./cmd/server --delay 500ms
 aemeath dev --ts-out web/src/api    # also rewrite the TypeScript files after every successful build
+aemeath dev --no-summary            # do not say what changed in the API
+```
+
+After each rebuild it says what changed in the API, most serious first (framework v0.25.0 or later):
+
+```text
+📋 API changes since the last build:
+   🔓 POST /users: no longer requires login (RequireAuth was removed)
+   ❌ POST /users: new required request field "phone": requests without it get 422
+   ➕ GET /stats: new endpoint
+   (1 security, 1 breaking, 1 new or relaxed)
 ```
 
 - It runs the compiled binary directly and, on reload and on exit, asks the server to shut down gracefully, so its `OnShutdown` hooks run: with `SIGTERM` on macOS and Linux, and with Ctrl+Break on Windows (the server runs in a process group of its own; Go programs see it as `os.Interrupt`). A server still running after 5 s is killed. Either way the port is free again.
 - If a build fails, the previous version keeps running until you fix the error.
 - It reads `.env` in the project folder (copy `.env.example`) and gives those variables to the server; a variable already set in your shell wins. Editing `.env` restarts the server. `aemeath ts` reads it too. Nothing else does: in production, set the variables on your platform.
 - Changes are debounced, new directories are watched, and `_test.go` files, hidden folders, `vendor`, `node_modules`, `tmp` and `uploads` are ignored.
+
+### `aemeath routes`
+
+```bash
+aemeath routes          # METHOD, PATH, LOGIN (RequireAuth) and SUMMARY of every route
+aemeath routes --json   # the OpenAPI document
+```
+
+Routes registered with `app.Handle` (static files, `/healthz`) are not in the OpenAPI document and not listed. Needs framework v0.25.0 or later.
+
+### `aemeath doctor`
+
+```bash
+aemeath doctor            # checks the project and says how to fix each problem
+aemeath doctor --online   # also looks up the newest framework and CLI
+```
+
+It checks Go, the framework version, `go mod tidy`, `.env` against `.env.example`, short secrets, `.env` kept out of git, the port, the markers in `main.go`, the Go version in the `Dockerfile`, whether the database in `DATABASE_URL` answers, and for a project with `web/` Node, npm, the packages and whether `web/src/api` matches the Go routes. It changes nothing and exits with 1 when a check fails.
+
+### `aemeath upgrade`
+
+```bash
+aemeath upgrade           # shows the newest framework and CLI, and the breaking changes in between (--check is the same)
+aemeath upgrade --apply   # upgrades the framework, tidies, builds, rewrites web/src/api and runs the tests
+```
+
+`--apply` installs the framework version this CLI is tested with (`--to vX.Y.Z` for another) and never downgrades. Commit first: git is the undo. To upgrade the CLI: `go install github.com/naufalraism/aemeath-cli/cmd/aemeath@latest`.
+
+### `aemeath info` and `aemeath version`
+
+```bash
+aemeath info      # versions of the CLI, Go, the framework and the project: paste it into a bug report
+aemeath version   # the same as aemeath --version and aemeath -v
+```
 
 ### Help and tab completion
 

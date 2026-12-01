@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/naufalraism/aemeath-cli/internal/apidiff"
 )
 
 // A program that honors the framework's contract (v0.25.0): with
@@ -165,5 +167,22 @@ func TestNewNoZodExplainsWhereItBelongs(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(dir, "x")); err == nil {
 			t.Errorf("%s: a project was created", tmpl)
 		}
+	}
+}
+
+// The summary shown in the README is what dev prints for that change.
+func TestReadmeSummaryIsReal(t *testing.T) {
+	before := usersDoc(true, "name")
+	after := strings.Replace(usersDoc(false, "name", "phone"), `"paths":{`, `"paths":{"/stats":{"get":{"responses":{"200":{"description":"OK"}}}},`, 1)
+	changes, err := apidiff.Compare([]byte(before), []byte(after))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := apidiff.Summary(changes, 15)
+	readme, _ := os.ReadFile(filepath.Join("..", "..", "README.md"))
+	_, rest, _ := strings.Cut(string(readme), "```text\n📋")
+	block, _, _ := strings.Cut(rest, "```")
+	if want := "📋" + block; got != want {
+		t.Errorf("dev prints:\n%s\nthe README shows:\n%s", got, want)
 	}
 }
