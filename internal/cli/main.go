@@ -50,6 +50,7 @@ func newRootCmd() *cobra.Command {
 
 func newTSCmd() *cobra.Command {
 	var pkg, out string
+	var noZod bool
 
 	cmd := &cobra.Command{
 		Use:   "ts",
@@ -64,22 +65,29 @@ watches the directory does not reload for nothing.`,
 			cmd.SilenceUsage = true
 			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
-			if err := buildAndGenerate(ctx, ".", pkg, out, cmd.OutOrStdout(), cmd.ErrOrStderr()); err != nil {
+			o := genOptions{outDir: out, noZod: noZod}
+			if _, err := buildAndRun(ctx, ".", pkg, o, cmd.OutOrStdout(), cmd.ErrOrStderr()); err != nil {
 				return err
 			}
-			outf(cmd.OutOrStdout(), "📝 Wrote %s to %s\n", strings.Join(tsFiles, ", "), out)
-			outln(cmd.OutOrStdout(), "👉 schemas.ts needs the 'zod' package and hooks.ts needs '@tanstack/react-query' (v5).")
+			outf(cmd.OutOrStdout(), "📝 Wrote %s to %s\n", strings.Join(o.copied(), ", "), out)
+			if noZod {
+				outln(cmd.OutOrStdout(), "👉 hooks.ts needs '@tanstack/react-query' (v5); client.ts needs nothing. A schemas.ts left by an earlier run is not removed.")
+			} else {
+				outln(cmd.OutOrStdout(), "👉 schemas.ts needs the 'zod' package and hooks.ts needs '@tanstack/react-query' (v5). No Zod in your frontend? Use --no-zod.")
+			}
 			return nil
 		},
 	}
 	cmd.Flags().StringVarP(&out, "out", "o", "api-client", "directory to write the TypeScript files to")
 	cmd.Flags().StringVar(&pkg, "pkg", ".", "package to build and run")
+	cmd.Flags().BoolVar(&noZod, "no-zod", false, "do not write schemas.ts (for a frontend without the zod package)")
 	return cmd
 }
 
 func newDevCmd() *cobra.Command {
 	var pkg, tsOut string
 	var delay time.Duration
+	var noZod, noSummary bool
 
 	cmd := &cobra.Command{
 		Use:   "dev",
@@ -93,6 +101,8 @@ func newDevCmd() *cobra.Command {
 				dir:      ".",
 				pkg:      pkg,
 				tsOut:    tsOut,
+				noZod:    noZod,
+				summary:  !noSummary,
 				debounce: delay,
 				stdout:   cmd.OutOrStdout(),
 				stderr:   cmd.ErrOrStderr(),
@@ -102,5 +112,7 @@ func newDevCmd() *cobra.Command {
 	cmd.Flags().StringVar(&pkg, "pkg", ".", "package to build and run")
 	cmd.Flags().StringVar(&tsOut, "ts-out", "", "also regenerate the TypeScript client, schemas and hooks in this directory after every successful build")
 	cmd.Flags().DurationVar(&delay, "delay", 300*time.Millisecond, "wait this long after the last change before rebuilding")
+	cmd.Flags().BoolVar(&noZod, "no-zod", false, "with --ts-out: do not write schemas.ts (for a frontend without the zod package)")
+	cmd.Flags().BoolVar(&noSummary, "no-summary", false, "do not print what changed in the API after each rebuild")
 	return cmd
 }

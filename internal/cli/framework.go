@@ -66,3 +66,25 @@ func splitVersion(v string) ([3]int, bool) {
 	}
 	return n, pre
 }
+
+// openAPIFramework is the first framework release that writes its OpenAPI
+// document for the CLI (AEMEATH_OPENAPI_OUT), which "aemeath dev" and
+// "aemeath routes" read.
+const openAPIFramework = "v0.25.0"
+
+// projectFramework reports the framework version root/go.mod requires
+// ("" when it does not require it) and whether it is replaced by a local
+// checkout (then its version says nothing).
+func projectFramework(root string) (version string, replaced bool) {
+	src, err := os.ReadFile(filepath.Join(root, "go.mod"))
+	if err != nil {
+		return "", false
+	}
+	if replaceAemeathRe.Match(src) {
+		replaced = true
+	}
+	if m := requireAemeathRe.FindSubmatch(src); m != nil {
+		version = string(m[1])
+	}
+	return version, replaced
+}
