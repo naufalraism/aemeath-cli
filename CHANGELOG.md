@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## [0.8.1] - 2026-12-02
+
+`aemeath new` writes framework **v0.25.1**; `aemeath generate` still needs **v0.19.0** or later.
+
+- **New projects start on framework v0.25.1** (was v0.25.0): go-redis 9.24.1, which no longer lets a Redis server or proxy make the client allocate a large amount of memory up front, and MySQL driver 1.11.0, which needs MySQL 8.0+ or MariaDB 10.11+. `aemeath upgrade --apply` takes a project to v0.25.1, and `aemeath doctor` no longer calls v0.25.1 newer than it knows. `aemeath generate` still accepts v0.19.0 and later.
+- The SQL attack test of the generated `--db` handlers no longer fails when the first write to a database that just started is slow (MySQL in CI took 2.1s): only the payloads that ask to sleep are timed, against the 3 seconds they ask for, after one warm-up row.
+
 ## [0.8.0] - 2026-12-01
 
 `aemeath new` writes framework **v0.25.0**; `aemeath generate` still needs **v0.19.0** or later. The API change summary of `dev` and `aemeath routes` need v0.25.0.
