@@ -12,7 +12,7 @@ import (
 // frameworkVersion is the newest framework release this CLI's templates are
 // tested with. "aemeath new" writes it into go.mod, and the version error
 // below suggests it. Raise it with every framework release.
-const frameworkVersion = "v0.25.0"
+const frameworkVersion = "v0.25.1"
 
 // minFrameworkVersion is the oldest release the generated code compiles
 // against: "aemeath generate" refuses a project on an older one. Raise it
