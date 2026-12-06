@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## [0.9.0] - 2026-12-06
+
+`aemeath new` writes framework **v0.26.0**; `aemeath generate` still needs **v0.19.0** or later.
+
+- **New projects start on framework v0.26.0** (was v0.25.1): every entry of a `422` carries the rule's value as `param` (`"param":"50"` for `max=50`; `param?: string` in the generated TypeScript), so a frontend can write its own messages, and `SecurityHeaders()` sends `Cross-Origin-Resource-Policy: same-origin`. `aemeath upgrade --apply` takes a project to v0.26.0, and `aemeath doctor` no longer calls v0.26.0 newer than it knows. `aemeath generate` still accepts v0.19.0 and later.
+
 ## [0.8.1] - 2026-12-02
 
 `aemeath new` writes framework **v0.25.1**; `aemeath generate` still needs **v0.19.0** or later.
