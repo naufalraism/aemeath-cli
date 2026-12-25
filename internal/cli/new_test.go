@@ -103,8 +103,17 @@ func TestFullstackTemplateUsesTheAPIPrefixEverywhere(t *testing.T) {
 	if !strings.Contains(read(t, target, "handlers/task.go"), `app.Group("/api/tasks")`) {
 		t.Error("the handlers must live under /api")
 	}
-	if !strings.Contains(read(t, target, "web/vite.config.ts"), `"/api": api`) {
-		t.Error("the dev server must proxy /api")
+	vite := read(t, target, "web/vite.config.ts")
+	for _, path := range []string{"/api", "/docs", "/openapi.json"} {
+		if !strings.Contains(vite, `"`+path+`": forward,`) {
+			t.Errorf("vite.config.ts must proxy %s", path)
+		}
+	}
+	// Vite's default sends the Go server Host: localhost:3000 with the
+	// browser's Origin: http://localhost:5173, and csrf.Middleware then
+	// refuses every write as cross-origin.
+	if !strings.Contains(vite, "const forward = { target: api, changeOrigin: false };") {
+		t.Error("vite.config.ts must keep the browser's Host (changeOrigin: false)")
 	}
 	pkg := read(t, target, "web/package.json")
 	if !strings.Contains(pkg, `"name": "shop-web"`) || strings.Contains(pkg, "__") {
