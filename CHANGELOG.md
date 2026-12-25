@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## [0.9.1] - 2026-12-25
+
+`aemeath new` writes framework **v0.26.1**; `aemeath generate` still needs **v0.19.0** or later.
+
 - **Fixed: with sessions and CSRF, every login in a fullstack project was refused during development** (`csrf: cross-origin request rejected`). Vite's proxy replaced the browser's `Host`. New projects get `changeOrigin: false` in `web/vite.config.ts`. In an existing project, change each proxy line there from `"/api": api` to `"/api": { target: api, changeOrigin: false }`.
 - **New projects start on framework v0.26.1** (was v0.26.0): SQLite transactions that read and then write no longer fail with `database is locked` when two run at once.
 - **The CLI is built and released with Go 1.27.5** (was 1.27.4, which has known vulnerabilities in `net/http` and `encoding/json`).
