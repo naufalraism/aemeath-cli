@@ -56,7 +56,7 @@ func TestGenerateRefusesAnOlderFramework(t *testing.T) {
 		"middleware": func() error {
 			return generateSimple(&out, dir, simpleGen{tmpl: "middleware.go.tmpl", dir: "middleware", suffix: ".go"}, "Audit", false)
 		},
-		"test": func() error { return generateTestOnly(&out, dir, "Product", "", false, false) },
+		"test": func() error { return generateTestOnly(&out, dir, "Product", "", false, false, false) },
 	} {
 		if err := run(); err == nil || !strings.Contains(err.Error(), "v0.11.0") {
 			t.Errorf("generate %s: err = %v, want the version error", name, err)

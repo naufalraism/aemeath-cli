@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **`aemeath generate api` says when anyone can use the routes, and `--auth` closes them.** The generated routes had no login check and nothing said so, so an app could go online with data that any visitor could read, change and delete. The command now warns, the generated file has a comment, and `--auth` gives every route `aemeath.RequireAuth()` with a test that each one answers `401` without a login. `generate test` has `--auth` too.
+
 ## [0.9.1] - 2026-12-25
 
 `aemeath new` writes framework **v0.26.1**; `aemeath generate` still needs **v0.19.0** or later.

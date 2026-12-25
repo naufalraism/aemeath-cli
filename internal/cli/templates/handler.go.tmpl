@@ -58,6 +58,17 @@ func new{{.Pascal}}Store() *{{.Camel}}Store {
 }
 
 // {{.Pascal}}Handler registers the CRUD routes for {{.Pascal}} under {{.Prefix}}/{{.Route}}.
+//
+{{if .Auth -}}
+// Every route needs a login: it answers 401 until a middleware in main.go calls
+// c.MarkAuthenticated. Any logged-in user may read and change every item; to
+// keep people to their own, see
+// https://naufalraism.github.io/aemeath/guide/auth#who-may-see-which-row
+{{else -}}
+// There is no login check yet: anyone who can reach the server can read, change
+// and delete these items. Before the app is public, add aemeath.RequireAuth()
+// to the routes below, or generate them with --auth.
+{{end -}}
 func {{.Pascal}}Handler(app *aemeath.App) {
 	store := new{{.Pascal}}Store()
 	group := app.Group("{{.Prefix}}/{{.Route}}")
@@ -73,7 +84,7 @@ func {{.Pascal}}Handler(app *aemeath.App) {
 		sort.Slice(all, func(i, j int) bool { return all[i].ID < all[j].ID })
 		start := min(in.Offset, len(all))
 		return all[start:min(start+in.pageSize(), len(all))], nil
-	}, aemeath.Summary("List {{.Pascal}} items"), aemeath.Tags("{{.Pascal}}"))
+	}, aemeath.Summary("List {{.Pascal}} items"), aemeath.Tags("{{.Pascal}}"){{if .Auth}}, aemeath.RequireAuth(){{end}})
 
 	// POST {{.Prefix}}/{{.Route}}
 	aemeath.POST(group, "/", func(c *aemeath.Ctx, in Create{{.Pascal}}In) ({{.Pascal}}, error) {
@@ -83,7 +94,7 @@ func {{.Pascal}}Handler(app *aemeath.App) {
 		store.items[item.ID] = item
 		store.nextID++
 		return item, nil
-	}, aemeath.Summary("Create a {{.Pascal}}"), aemeath.Tags("{{.Pascal}}"), aemeath.Status(201))
+	}, aemeath.Summary("Create a {{.Pascal}}"), aemeath.Tags("{{.Pascal}}"), aemeath.Status(201){{if .Auth}}, aemeath.RequireAuth(){{end}})
 
 	// GET {{.Prefix}}/{{.Route}}/{id}
 	aemeath.GET(group, "/{id}", func(c *aemeath.Ctx, in {{.Pascal}}ByIDIn) ({{.Pascal}}, error) {
@@ -94,7 +105,7 @@ func {{.Pascal}}Handler(app *aemeath.App) {
 			return {{.Pascal}}{}, aemeath.NotFound("{{.Pascal}} not found")
 		}
 		return item, nil
-	}, aemeath.Summary("Get a {{.Pascal}}"), aemeath.Tags("{{.Pascal}}"))
+	}, aemeath.Summary("Get a {{.Pascal}}"), aemeath.Tags("{{.Pascal}}"){{if .Auth}}, aemeath.RequireAuth(){{end}})
 
 	// PUT {{.Prefix}}/{{.Route}}/{id}
 	aemeath.PUT(group, "/{id}", func(c *aemeath.Ctx, in Update{{.Pascal}}In) ({{.Pascal}}, error) {
@@ -107,7 +118,7 @@ func {{.Pascal}}Handler(app *aemeath.App) {
 		item.Name = in.Name
 		store.items[in.ID] = item
 		return item, nil
-	}, aemeath.Summary("Update a {{.Pascal}}"), aemeath.Tags("{{.Pascal}}"))
+	}, aemeath.Summary("Update a {{.Pascal}}"), aemeath.Tags("{{.Pascal}}"){{if .Auth}}, aemeath.RequireAuth(){{end}})
 
 	// DELETE {{.Prefix}}/{{.Route}}/{id}
 	aemeath.DELETE(group, "/{id}", func(c *aemeath.Ctx, in {{.Pascal}}ByIDIn) (struct{}, error) {
@@ -118,5 +129,5 @@ func {{.Pascal}}Handler(app *aemeath.App) {
 		}
 		delete(store.items, in.ID)
 		return struct{}{}, nil
-	}, aemeath.Summary("Delete a {{.Pascal}}"), aemeath.Tags("{{.Pascal}}"), aemeath.Status(204))
+	}, aemeath.Summary("Delete a {{.Pascal}}"), aemeath.Tags("{{.Pascal}}"), aemeath.Status(204){{if .Auth}}, aemeath.RequireAuth(){{end}})
 }

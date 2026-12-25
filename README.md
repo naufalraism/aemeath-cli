@@ -65,9 +65,10 @@ The project's `go.mod` requires the framework release this CLI was tested with (
 | :--- | :--- | :--- |
 | `generate api Product` | `handlers/product.go`, `handlers/product_test.go` | Full CRUD (a paged list with `?limit=` up to 100 and `?offset=`, create, get, update, delete) on `/products`. Data is kept in memory, so it works immediately |
 | `generate api Product --db` | the above backed by GORM, plus `models/product.go` | Registers the database plugin too. Each handler creates its own table at startup |
+| `generate api Product --auth` | the same routes, each with `aemeath.RequireAuth()` | They answer `401` until a middleware of yours calls `c.MarkAuthenticated()`. Without `--auth` **anyone can use the routes**; the command and the generated file say so |
 | `generate api Product --prefix /api` | routes under `/api/products` | |
 | `generate job SendEmail` | `jobs/sendemail.go` | A job with `Run(ctx)`; registers the retrying job runner |
-| `generate test Product` | `handlers/product_test.go` | Add `--db` and `--prefix` to match the handlers |
+| `generate test Product` | `handlers/product_test.go` | Add `--db`, `--auth` and `--prefix` to match the handlers |
 | `generate model Product` | `models/product.go` | GORM model |
 | `generate middleware Auth` | `middleware/auth.go` | You add it to `app.Use` yourself: the order of middlewares matters |
 | `generate docker` | `Dockerfile`, `docker-compose.yml`, `.dockerignore` | Multi-stage, non-root; builds `web/` too when it exists |

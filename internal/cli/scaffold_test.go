@@ -63,9 +63,9 @@ func TestGoTemplatesProduceValidCode(t *testing.T) {
 				data := struct {
 					Names
 					Module, Title, Prefix string
-					Web, DB               bool
+					Web, DB, Auth         bool
 					Database              string
-				}{names, "example.com/app", "app", prefix, web, true, database}
+				}{names, "example.com/app", "app", prefix, web, true, web, database}
 				for _, tmpl := range templates {
 					out, err := render(tmpl, data)
 					if err != nil {

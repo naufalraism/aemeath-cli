@@ -171,6 +171,9 @@ func cliDocExamples(t *testing.T) map[string]string {
 	file(api, "generate docker", "Dockerfile")
 	file(api, "generate docker", "docker-compose.yml")
 
+	auth := newDocProject(t, "api")
+	ex["out generate api Product --auth"] = runInProject(t, auth, "generate", "api", "Product", "--auth")
+
 	// --db in a db project, which already has the database plugin.
 	db := newDocProject(t, "db")
 	ex["out generate api Product --db"] = runInProject(t, db, "generate", "api", "Product", "--db")

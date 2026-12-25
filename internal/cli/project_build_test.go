@@ -142,6 +142,15 @@ func TestGeneratedProjectsBuild(t *testing.T) {
 					}
 					return generateResource(io.Discard, resourceOpts{Root: root, Name: "OrderItem", DB: true, Database: tc.addDB})
 				}},
+				{"generate api Secret --auth", func() error {
+					return generateResource(io.Discard, resourceOpts{Root: root, Name: "Secret", Auth: true})
+				}},
+				{"generate api Vault --auth --db", func() error {
+					if !withDB && tc.addDB == "" {
+						return nil
+					}
+					return generateResource(io.Discard, resourceOpts{Root: root, Name: "Vault", DB: true, Auth: true, Database: tc.addDB})
+				}},
 				{"generate job SendReport", func() error { return generateJob(io.Discard, root, "SendReport", false, false) }},
 				{"generate middleware Audit", func() error {
 					return generateSimple(io.Discard, root, simpleGen{tmpl: "middleware.go.tmpl", dir: "middleware", suffix: ".go"}, "Audit", false)

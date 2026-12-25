@@ -18,6 +18,7 @@ type genData struct {
 	Prefix   string
 	DB       bool
 	Database string // sqlite, postgres or mysql, when DB is set
+	Auth     bool   // the routes need a login
 }
 
 var prefixRe = regexp.MustCompile(`^(/[A-Za-z0-9._~-]+)+$`)
@@ -53,6 +54,7 @@ type resourceOpts struct {
 	Force    bool
 	NoWire   bool // do not edit main.go
 	NoTest   bool
+	Auth     bool // the routes answer 401 without a login
 }
 
 type plannedFile struct {
@@ -86,7 +88,7 @@ func generateResource(out io.Writer, o resourceOpts) error {
 	if err != nil {
 		return err
 	}
-	data := genData{Names: names, Module: module, Prefix: prefix, DB: o.DB}
+	data := genData{Names: names, Module: module, Prefix: prefix, DB: o.DB, Auth: o.Auth}
 	if o.DB {
 		data.Database = o.Database
 		if data.Database == "" {
@@ -136,6 +138,7 @@ func generateResource(out io.Writer, o resourceOpts) error {
 
 	if o.NoWire {
 		printManualHandlerWiring(out, module, names, o.DB)
+		printAccess(out, prefix+"/"+names.Route, o.Auth)
 		return nil
 	}
 	if o.DB {
@@ -147,7 +150,19 @@ func generateResource(out io.Writer, o resourceOpts) error {
 	wireAndReport(out, o.Root, handlerWire(module, names), "handlers."+names.Pascal+"Handler(app)", []string{
 		"handlers." + names.Pascal + "Handler(app)",
 	}, fmt.Sprintf("import %q", module+"/handlers"))
+	printAccess(out, prefix+"/"+names.Route, o.Auth)
 	return nil
+}
+
+// printAccess says who can use the new routes. Open routes are easy to try,
+// and just as easy to put on the internet by accident.
+func printAccess(out io.Writer, path string, auth bool) {
+	if auth {
+		outf(out, "🔒 %s answers 401 until a middleware calls c.MarkAuthenticated(): https://naufalraism.github.io/aemeath/guide/auth\n", path)
+		return
+	}
+	outf(out, "⚠️  %s has no login check: anyone who can reach the server can read, change and delete its data.\n", path)
+	outln(out, "     Before the app is public, add aemeath.RequireAuth() to its routes, or generate with --auth.")
 }
 
 func printManualHandlerWiring(out io.Writer, module string, n Names, db bool) {
@@ -238,7 +253,10 @@ read the connection string from DATABASE_URL), and the table is created when the
 
 main.go is only edited at the "// aemeath:plugins" and "// aemeath:handlers" comments,
 or before app.Listen, and only when it parses. If it cannot be edited safely it is
-left alone and the lines to add are printed. Use --no-wire to skip the edit.`,
+left alone and the lines to add are printed. Use --no-wire to skip the edit.
+
+The routes are open to anyone unless you pass --auth: they then answer 401 until a
+middleware of yours has checked the login and called c.MarkAuthenticated().`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cmd.SilenceUsage = true
@@ -257,21 +275,23 @@ left alone and the lines to add are printed. Use --no-wire to skip the edit.`,
 	api.Flags().StringVar(&apiOpts.Prefix, "prefix", "", "URL prefix of the routes, for example /api")
 	api.Flags().BoolVar(&apiOpts.NoWire, "no-wire", false, "do not edit main.go")
 	api.Flags().BoolVar(&apiOpts.NoTest, "no-test", false, "do not generate the test file")
+	api.Flags().BoolVar(&apiOpts.Auth, "auth", false, "the routes need a login (aemeath.RequireAuth)")
 	gen.AddCommand(api)
 
-	var testDB bool
+	var testDB, testAuth bool
 	var testPrefix string
 	testCmd := &cobra.Command{
 		Use:   "test [Name]",
-		Short: "Generate tests for the handlers of a resource (use the same --db and --prefix as for api)",
+		Short: "Generate tests for the handlers of a resource (use the same --db, --auth and --prefix as for api)",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cmd.SilenceUsage = true
-			return generateTestOnly(cmd.OutOrStdout(), ".", args[0], testPrefix, testDB, force)
+			return generateTestOnly(cmd.OutOrStdout(), ".", args[0], testPrefix, testDB, testAuth, force)
 		},
 	}
 	testCmd.Flags().BoolVar(&testDB, "db", false, "the handlers use the database")
 	testCmd.Flags().StringVar(&testPrefix, "prefix", "", "URL prefix of the routes")
+	testCmd.Flags().BoolVar(&testAuth, "auth", false, "the routes need a login")
 	gen.AddCommand(testCmd)
 
 	var noWireJob bool
@@ -327,7 +347,7 @@ left alone and the lines to add are printed. Use --no-wire to skip the edit.`,
 	return gen
 }
 
-func generateTestOnly(out io.Writer, root, rawName, rawPrefix string, db, force bool) error {
+func generateTestOnly(out io.Writer, root, rawName, rawPrefix string, db, auth, force bool) error {
 	names, err := parseName(rawName)
 	if err != nil {
 		return err
@@ -348,7 +368,7 @@ func generateTestOnly(out io.Writer, root, rawName, rawPrefix string, db, force 
 		tmpl = "test_db.go.tmpl"
 	}
 	dest := filepath.Join("handlers", names.File+"_test.go")
-	if err := renderTo(tmpl, filepath.Join(root, dest), genData{Names: names, Module: module, Prefix: prefix, DB: db, Database: detectDatabase(root)}, force); err != nil {
+	if err := renderTo(tmpl, filepath.Join(root, dest), genData{Names: names, Module: module, Prefix: prefix, DB: db, Auth: auth, Database: detectDatabase(root)}, force); err != nil {
 		return err
 	}
 	outf(out, "✨ %s created\n", dest)

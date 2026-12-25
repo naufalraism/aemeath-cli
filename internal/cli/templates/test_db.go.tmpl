@@ -60,6 +60,17 @@ func new{{.Pascal}}App(t *testing.T) http.Handler {
 	if err := app.RegisterPlugin(database); err != nil {
 		t.Fatal(err)
 	}
+{{- if .Auth}}
+	// Stands in for your login: a request with this header is logged in.
+	app.Use(func(next aemeath.HandlerFunc) aemeath.HandlerFunc {
+		return func(c *aemeath.Ctx) error {
+			if c.R.Header.Get("X-Test-Login") != "" {
+				c.MarkAuthenticated()
+			}
+			return next(c)
+		}
+	})
+{{- end}}
 	handlers.{{.Pascal}}Handler(app)
 	return app
 }
@@ -73,10 +84,31 @@ func send{{.Pascal}}(h http.Handler, method, path, body string) *httptest.Respon
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
+{{- if .Auth}}
+	req.Header.Set("X-Test-Login", "yes")
+{{- end}}
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	return rec
 }
+{{- if .Auth}}
+
+// Nobody reads or changes anything without a login.
+func Test{{.Pascal}}NeedsLogin(t *testing.T) {
+	h := new{{.Pascal}}App(t)
+	for _, route := range []string{
+		"GET {{.Prefix}}/{{.Route}}", "POST {{.Prefix}}/{{.Route}}",
+		"GET {{.Prefix}}/{{.Route}}/1", "PUT {{.Prefix}}/{{.Route}}/1", "DELETE {{.Prefix}}/{{.Route}}/1",
+	} {
+		method, path, _ := strings.Cut(route, " ")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(method, path, nil))
+		if rec.Code != http.StatusUnauthorized {
+			t.Errorf("%s without a login: status = %d, want 401", route, rec.Code)
+		}
+	}
+}
+{{- end}}
 
 func Test{{.Pascal}}CRUD(t *testing.T) {
 	h := new{{.Pascal}}App(t)
