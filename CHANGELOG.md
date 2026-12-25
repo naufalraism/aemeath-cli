@@ -2,7 +2,12 @@
 
 ## Unreleased
 
+## [0.10.0] - 2026-12-26
+
+`aemeath new` writes framework **v0.27.0**; `aemeath generate` still needs **v0.19.0** or later.
+
 - **`aemeath generate api` says when anyone can use the routes, and `--auth` closes them.** The generated routes had no login check and nothing said so, so an app could go online with data that any visitor could read, change and delete. The command now warns, the generated file has a comment, and `--auth` gives every route `aemeath.RequireAuth()` with a test that each one answers `401` without a login. `generate test` has `--auth` too.
+- **New projects start on framework v0.27.0** (was v0.26.1): the logs can say who sent a request, and a password change can log the user out on every other device.
 
 ## [0.9.1] - 2026-12-25
 
