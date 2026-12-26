@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## [0.14.0] - 2026-12-26
+
+`aemeath new` writes framework **v0.31.0**; `aemeath generate` still needs **v0.19.0** or later.
+
+- **New projects start on framework v0.31.0** (was v0.30.0). It closes a hole in the validation: `?page=0` passed `min=1`, and so did a zero in a form, a header or a path. Run `aemeath upgrade` in an existing project to read what changes before you apply it.
+
 ## [0.13.0] - 2026-12-26
 
 `aemeath new` writes framework **v0.30.0**; `aemeath generate` still needs **v0.19.0** or later.
