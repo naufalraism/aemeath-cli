@@ -90,7 +90,7 @@ func TestDoctorPortMarkersDockerfile(t *testing.T) {
 	}
 	defer func() { _ = l.Close() }()
 	_, port, _ := net.SplitHostPort(l.Addr().String())
-	if f := checkPort(map[string]string{"PORT": port}); f.status != statusWarn {
+	if f := checkPort(t.TempDir(), map[string]string{"PORT": port}); f.status != statusWarn {
 		t.Errorf("port in use: %+v", f)
 	}
 
@@ -180,5 +180,40 @@ func TestDoctorCommand(t *testing.T) {
 	root.SetArgs([]string{"doctor"})
 	if err := root.Execute(); err == nil || !strings.Contains(err.Error(), "1 check(s) failed") {
 		t.Errorf("doctor command: %v", err)
+	}
+}
+
+// doctor looked at port 8080 while a new project uses 3000, and preferred
+// .env where "aemeath dev" prefers the terminal: it checked another port, and
+// another database, than the server would use.
+func TestDoctorChecksWhatTheServerUses(t *testing.T) {
+	for _, tc := range []struct{ name, shell, dotenv, main, want string }{
+		{"a new project", "", "", "\tport := os.Getenv(\"PORT\")\n\tif port == \"\" {\n\t\tport = \"3000\"\n\t}\n", "port 3000 "},
+		{"another default", "", "", "\tport := \"4100\"\n", "port 4100 "},
+		{"no main.go to read", "", "", "", "port 3000 "},
+		{".env", "", "4200", "\tport = \"3000\"\n", "port 4200 "},
+		{"the terminal wins", "4300", "4200", "\tport = \"3000\"\n", "port 4300 "},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if tc.main != "" {
+				write(t, dir, "main.go", "package main\n\nfunc main() {\n"+tc.main+"}\n")
+			}
+			t.Setenv("PORT", tc.shell)
+			if tc.shell == "" {
+				_ = os.Unsetenv("PORT") // t.Setenv puts it back
+			}
+			env := map[string]string{}
+			if tc.dotenv != "" {
+				env["PORT"] = tc.dotenv
+			}
+			if f := checkPort(dir, env); !strings.HasPrefix(f.what, tc.want) {
+				t.Errorf("%q, want %q", f.what, tc.want)
+			}
+		})
+	}
+	t.Setenv("DATABASE_URL", "postgres://u:p@127.0.0.1:1/shell")
+	if f := checkDatabase(projectInfo{Database: "postgres"}, map[string]string{"DATABASE_URL": "postgres://u:p@127.0.0.1:2/dotenv"}); !strings.Contains(f.what, "127.0.0.1:1 ") {
+		t.Errorf("database: %q, want the address from the terminal", f.what)
 	}
 }
