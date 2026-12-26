@@ -122,3 +122,15 @@ func TestNewWritesTheNewestFrameworkAndGenerateKeepsTheOldMinimum(t *testing.T) 
 		t.Errorf("a project on v0.18.0: err = %v, want one asking for v0.19.0 or later", err)
 	}
 }
+
+// The README said that generate refuses every release older than the one the
+// CLI was tested with; it refuses those older than minFrameworkVersion.
+func TestREADMENamesTheOldestFramework(t *testing.T) {
+	src, err := os.ReadFile("../../README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "on a release older than " + minFrameworkVersion + " it writes nothing"; !strings.Contains(string(src), want) {
+		t.Errorf("README.md lacks %q", want)
+	}
+}

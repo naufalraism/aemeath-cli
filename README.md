@@ -57,7 +57,7 @@ The project's `go.mod` requires the framework release this CLI was tested with (
 
 ### `aemeath generate <kind> <Name>`
 
-`generate` checks the framework version in `go.mod` first: on a release older than the one this CLI was tested with, it writes nothing and prints the `go get` command to run, because the code it generates may not compile there. A project that replaces the framework with a local checkout is not checked.
+`generate` checks the framework version in `go.mod` first: on a release older than v0.19.0 it writes nothing and prints the `go get` command to run, because the code it generates needs that release or a later one. A project that replaces the framework with a local checkout is not checked.
 
 `<Name>` may be written as `Product`, `product-item`, `product_item` or `ProductItem`.
 
