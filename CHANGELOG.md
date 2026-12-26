@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## [0.13.0] - 2026-12-26
+
+`aemeath new` writes framework **v0.30.0**; `aemeath generate` still needs **v0.19.0** or later.
+
+- **New projects start on framework v0.30.0** (was v0.29.0). It fixes the generated TypeScript, Zod schemas and OpenAPI document where they did not say what the server does. Run `aemeath upgrade` in an existing project to read what changes before you apply it.
+- **The API summary of `aemeath dev` reads the documents of v0.30.0**: changes inside a field that is a pointer to a struct are found again. Use this version with framework v0.30.0.
+- **`aemeath generate docker`: the app waits for the real PostgreSQL.** The health check called the server ready while it was still creating the database, so the first start could fail. In an existing project, change `pg_isready -U app -d app` in `docker-compose.yml` to `pg_isready -h 127.0.0.1 -U app -d app`.
+- **`aemeath new simd` and `arena` are refused**: they are packages of Go's standard library, and the project could not be built.
+- **The help of `new`, the README of a new PostgreSQL or MySQL project and `aemeath doctor`** say that `aemeath generate docker` writes the `docker-compose.yml` they talk about.
+- CI builds and starts what `generate docker` writes, for five kinds of project.
+
 ## [0.12.0] - 2026-12-26
 
 `aemeath new` writes framework **v0.29.0**; `aemeath generate` still needs **v0.19.0** or later.
