@@ -47,7 +47,7 @@ func TestNewTemplates(t *testing.T) {
 				"web/package.json", "web/tsconfig.json", "web/vite.config.ts", "web/index.html",
 				"web/.gitignore", "web/src/main.tsx", "web/src/App.tsx", "web/src/index.css",
 			},
-			mainHas:   []string{sqliteOpen, "handlers.TaskHandler(app)", `app.Static("/", "web/dist")`},
+			mainHas:   []string{sqliteOpen, "handlers.TaskHandler(app)", `app.SPA("/", "web/dist")`},
 			mainLacks: []string{"HelloOut"},
 			absent:    []string{"main_test.go"},
 		},

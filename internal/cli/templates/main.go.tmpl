@@ -61,7 +61,8 @@ func main() {
 {{if .Web}}
 	// The React app in web/. Run "npm run build" there to fill web/dist; while
 	// developing, use "npm run dev" in web/ instead (it proxies /api to this server).
-	app.Static("/", "web/dist")
+	// SPA also answers the pages the app draws itself, such as /tasks/7.
+	app.SPA("/", "web/dist")
 {{else}}
 	hello(app)
 {{end}}

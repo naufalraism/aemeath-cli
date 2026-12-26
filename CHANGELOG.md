@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## [0.11.0] - 2026-12-26
+
+`aemeath new` writes framework **v0.28.0**; `aemeath generate` still needs **v0.19.0** or later.
+
+- **Reloading a page of a fullstack project works.** Once you add pages of your own (`/tasks/7`), opening such an address directly was a `404`, because the server looked for a file with that name. New projects use `app.SPA("/", "web/dist")`. In an existing project, upgrade to framework v0.28.0 and change `app.Static("/", "web/dist")` in `main.go` to that.
+- **New projects start on framework v0.28.0** (was v0.27.0): an empty list is `[]` instead of `null`, a `PATCH` can clear a field (`c.Sent`), and there is `password.Hash`, `validate:"date"` and `queryKeys` for React Query. Run `aemeath upgrade` in an existing project to read what changes before you apply it.
+
 ## [0.10.0] - 2026-12-26
 
 `aemeath new` writes framework **v0.27.0**; `aemeath generate` still needs **v0.19.0** or later.
