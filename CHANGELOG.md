@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## [0.12.0] - 2026-12-26
+
+`aemeath new` writes framework **v0.29.0**; `aemeath generate` still needs **v0.19.0** or later.
+
+- **New projects start on framework v0.29.0** (was v0.28.0). It fixes a crash that browsers saw as `200 OK` with an empty page, in every project made by this CLI, and several security problems. **Upgrade existing projects**: `aemeath upgrade` shows what changes, `aemeath upgrade --apply` does it.
+- **`.gitignore` of a new project covers `.env.production`, `.env.local` and SQLite's side files** (`app.db-wal`, `app.db-journal`), and so does `.dockerignore`. `git add .` used to take them along. In an existing project, add `.env.*`, `!.env.example` and `*.db-*` to `.gitignore`, and check with `git ls-files` that none is committed already.
+- **`aemeath new time` is refused**, like every name of a Go standard library package, `vendor` and the names Windows keeps for devices (`con`). It said "Project created", and the project could not be built.
+- **`aemeath doctor` checks the port the server would use**: 3000 in a new project instead of 8080, and `PORT` from the terminal before `.env`, as `aemeath dev` does. The same for `DATABASE_URL`.
+- **`aemeath upgrade` shows the "Deprecated" notes too**: from 1.0 on, a deprecated API may be removed after a year.
+- The README says which framework `generate` accepts (v0.19.0 or later), and has badges.
+
 ## [0.11.0] - 2026-12-26
 
 `aemeath new` writes framework **v0.28.0**; `aemeath generate` still needs **v0.19.0** or later.

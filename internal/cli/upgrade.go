@@ -117,8 +117,9 @@ var semverRe = regexp.MustCompile(`^v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$`)
 
 // changelogNotes returns the parts of CHANGELOG.md that matter when going
 // from one version to another: for each release after from, up to and
-// including to, its "Breaking changes", "Security" and "Upgrading"
-// sections.
+// including to, its "Breaking changes", "Security", "Upgrading" and
+// "Deprecated" sections. A deprecated API may be removed after a year, so its
+// notes are the time to change.
 func changelogNotes(changelog, from, to string) string {
 	release := regexp.MustCompile(`^## \[(\d+\.\d+\.\d+[^\]]*)\]`)
 	var sections []string
@@ -140,7 +141,7 @@ func changelogNotes(changelog, from, to string) string {
 		}
 		if title, ok := strings.CutPrefix(line, "### "); ok {
 			flush()
-			if inRange && (strings.HasPrefix(title, "Breaking") || strings.HasPrefix(title, "Security") || strings.HasPrefix(title, "Upgrading")) {
+			if inRange && (strings.HasPrefix(title, "Breaking") || strings.HasPrefix(title, "Security") || strings.HasPrefix(title, "Upgrading") || strings.HasPrefix(title, "Deprecated")) {
 				cur = &strings.Builder{}
 				fmt.Fprintf(cur, "## %s: %s\n", version, title)
 			}
@@ -168,8 +169,9 @@ func newUpgradeCmd() *cobra.Command {
 		Short: "Show newer framework and CLI versions; --apply upgrades the framework",
 		Long: `Without --apply (or with --check, which is the same) nothing changes: it asks
 the Go module proxy for the newest framework and CLI, and shows the
-"Breaking changes", "Security" and "Upgrading" notes of the framework releases
-between the project's version and the one --apply would install.
+"Breaking changes", "Security", "Upgrading" and "Deprecated" notes of the
+framework releases between the project's version and the one --apply would
+install.
 
 --apply upgrades the project's framework to the version this CLI is tested
 with (or --to vX.Y.Z), runs go mod tidy, builds, runs the tests and rewrites

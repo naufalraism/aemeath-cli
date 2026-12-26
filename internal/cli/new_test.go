@@ -397,3 +397,46 @@ func TestDocsCallExplainsItIsPublic(t *testing.T) {
 		})
 	}
 }
+
+// .env.production and SQLite's side files (app.db-wal holds rows not yet in
+// app.db) were not ignored: "git add ." committed secrets and data.
+func TestSecretsAndDataAreNotCommitted(t *testing.T) {
+	gitPath, err := exec.LookPath("git")
+	if err != nil {
+		t.Skip("git is not installed")
+	}
+	target := filepath.Join(t.TempDir(), "demo")
+	if out, err := runNewForTest(t, target, "db"); err != nil {
+		t.Fatalf("new: %v\n%s", err, out)
+	}
+	secret := []string{".env", ".env.local", ".env.production", "app.db", "app.db-wal", "app.db-shm", "app.db-journal"}
+	for _, f := range secret {
+		write(t, target, f, "x")
+	}
+	if out, err := exec.Command(gitPath, "-C", target, "init", "-q").CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v\n%s", err, out)
+	}
+	out, err := exec.Command(gitPath, "-C", target, "status", "--porcelain", "-uall").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range secret {
+		if strings.Contains(string(out), " "+f+"\n") {
+			t.Errorf("git would commit %s", f)
+		}
+	}
+	for _, f := range []string{".env.example", "main.go"} {
+		if !strings.Contains(string(out), " "+f+"\n") {
+			t.Errorf("git ignores %s:\n%s", f, out)
+		}
+	}
+	docker, err := render("dockerignore.tmpl", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range []string{".env", ".env.*", "*.db", "*.db-*"} {
+		if !strings.Contains("\n"+string(docker), "\n"+line+"\n") {
+			t.Errorf(".dockerignore lacks %s", line)
+		}
+	}
+}

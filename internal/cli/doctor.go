@@ -94,7 +94,7 @@ func runDoctor(ctx context.Context, dir string, online bool, w io.Writer) (int, 
 	all = append(all, checkTidy(ctx, dir))
 	all = append(all, checkDotEnv(dir, env)...)
 	all = append(all, checkGitignore(ctx, dir))
-	all = append(all, checkPort(env))
+	all = append(all, checkPort(dir, env))
 	all = append(all, checkMarkers(dir))
 	all = append(all, checkDockerfile(dir))
 	all = append(all, checkDatabase(info, env))
@@ -266,14 +266,27 @@ func checkGitignore(ctx context.Context, dir string) finding {
 	return finding{statusFail, ".env is not in .gitignore: its secrets would be committed", "add a line .env to .gitignore"}
 }
 
-// checkPort says whether the port the server will use is free.
-func checkPort(env map[string]string) finding {
-	port := os.Getenv("PORT")
-	if v, ok := env["PORT"]; ok {
-		port = v
+// envValue is the value the server gets when "aemeath dev" starts it: a
+// variable set in the terminal wins over the one in .env (see serverEnv).
+func envValue(env map[string]string, key string) string {
+	if v, ok := os.LookupEnv(key); ok {
+		return v
 	}
+	return env[key]
+}
+
+// defaultPortRe finds the port main.go uses when PORT is not set.
+var defaultPortRe = regexp.MustCompile(`\bport\s*:?=\s*"(\d+)"`)
+
+// checkPort says whether the port the server will use is free.
+func checkPort(dir string, env map[string]string) finding {
+	port := envValue(env, "PORT")
 	if port == "" {
-		port = "8080"
+		port = "3000" // what "aemeath new" writes
+		src, _ := os.ReadFile(filepath.Join(dir, "main.go"))
+		if m := defaultPortRe.FindSubmatch(src); m != nil {
+			port = string(m[1])
+		}
 	}
 	l, err := net.Listen("tcp", ":"+port)
 	if err != nil {
@@ -330,10 +343,7 @@ func checkDatabase(info projectInfo, env map[string]string) finding {
 	if info.Database != "postgres" && info.Database != "mysql" {
 		return finding{}
 	}
-	dsn := os.Getenv("DATABASE_URL")
-	if v, ok := env["DATABASE_URL"]; ok {
-		dsn = v
-	}
+	dsn := envValue(env, "DATABASE_URL")
 	if dsn == "" {
 		return finding{statusWarn, "DATABASE_URL is not set: the app cannot reach " + info.Database, "set it in .env (see .env.example), or start the database with docker compose up -d"}
 	}
