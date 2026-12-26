@@ -4,6 +4,11 @@
 
 # Aemeath CLI 🚀
 
+[![Go](https://github.com/naufalraism/aemeath-cli/actions/workflows/go.yml/badge.svg)](https://github.com/naufalraism/aemeath-cli/actions/workflows/go.yml)
+[![golangci-lint](https://github.com/naufalraism/aemeath-cli/actions/workflows/golangci-lint.yml/badge.svg)](https://github.com/naufalraism/aemeath-cli/actions/workflows/golangci-lint.yml)
+[![GitHub release](https://img.shields.io/github/v/release/naufalraism/aemeath-cli?sort=semver&display_name=tag&cacheSeconds=3600)](https://github.com/naufalraism/aemeath-cli/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+
 The official command line interface for the [Aemeath Go framework](https://github.com/naufalraism/aemeath): create projects, generate code, and run a hot-reload dev server.
 
 🌐 [Website](https://aemeath-go.vercel.app) · 📚 [CLI documentation](https://naufalraism.github.io/aemeath/cli/overview) · 🧩 [Framework](https://github.com/naufalraism/aemeath)
