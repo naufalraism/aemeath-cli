@@ -9,6 +9,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"syscall"
@@ -29,6 +30,31 @@ type projectData struct {
 }
 
 var modulePathRe = regexp.MustCompile(`^[A-Za-z0-9._~/-]+$`)
+
+// windowsDevice matches the names Windows keeps for devices, with or without
+// an extension.
+var windowsDevice = regexp.MustCompile(`(?i)^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)`)
+
+// stdPackages are the top-level names of Go's standard library, and "cmd".
+var stdPackages = strings.Fields(`archive bufio builtin bytes cmd cmp compress container context crypto
+	database debug embed encoding errors expvar flag fmt go hash html image index io iter log maps
+	math mime net os path plugin reflect regexp runtime slices sort strconv strings structs sync
+	syscall testing text time unicode unique unsafe uuid weak`)
+
+// badModule says why Go cannot build a module with this path, or "". The go
+// command creates such a module without a word, and every build then fails.
+func badModule(module string) string {
+	first, _, _ := strings.Cut(module, "/")
+	switch {
+	case first == "vendor":
+		return "Go looks for vendored packages there"
+	case first == "toolchain":
+		return "Go keeps it for itself"
+	case slices.Contains(stdPackages, first):
+		return "it is a package of Go's standard library"
+	}
+	return ""
+}
 
 // projectTemplate is what "aemeath new --template" builds.
 type projectTemplate struct {
@@ -148,6 +174,12 @@ func runNew(cmd *cobra.Command, target, module, replace, template, database stri
 	}
 	if !modulePathRe.MatchString(module) {
 		return fmt.Errorf("invalid module path %q", module)
+	}
+	if why := badModule(module); why != "" {
+		return fmt.Errorf("the module path %q cannot be used: %s; choose another name, or keep the folder's name and give a path of your own: --module github.com/you/%s", module, why, base)
+	}
+	if windowsDevice.MatchString(base) {
+		return fmt.Errorf("invalid project name %q: Windows reserves it for a device, so nobody could check the project out there", base)
 	}
 	if _, err := os.Stat(target); err == nil {
 		return fmt.Errorf("%s already exists", target)
