@@ -41,5 +41,5 @@ changelog:
       - "^ci:"
 
 release:
-  # v0.x versions and tags with a suffix (v1.0.0-rc.1) are marked as pre-releases.
+  # Tags with a suffix (v1.0.0-rc.1) are marked as pre-releases.
   prerelease: auto
