@@ -46,6 +46,17 @@ type Update{{.Pascal}}In struct {
 //
 // It needs the database plugin to be registered first (sqlite.Open, postgres.Open or mysql.Open, then app.RegisterPlugin)
 // and creates its own table when it is registered.
+//
+{{if .Auth -}}
+// Every route needs a login: it answers 401 until a middleware in main.go calls
+// c.MarkAuthenticated. Any logged-in user may read and change every item; to
+// keep people to their own, see
+// https://naufalraism.github.io/aemeath/guide/auth#who-may-see-which-row
+{{else -}}
+// There is no login check yet: anyone who can reach the server can read, change
+// and delete these items. Before the app is public, add aemeath.RequireAuth()
+// to the routes below, or generate them with --auth.
+{{end -}}
 func {{.Pascal}}Handler(app *aemeath.App) {
 	database, ok := aemeath.Lookup[*gorm.DB](app)
 	if !ok {
@@ -63,7 +74,7 @@ func {{.Pascal}}Handler(app *aemeath.App) {
 			return nil, err
 		}
 		return items, nil
-	}, aemeath.Summary("List {{.Pascal}} items"), aemeath.Tags("{{.Pascal}}"))
+	}, aemeath.Summary("List {{.Pascal}} items"), aemeath.Tags("{{.Pascal}}"){{if .Auth}}, aemeath.RequireAuth(){{end}})
 
 	// POST {{.Prefix}}/{{.Route}}
 	aemeath.POST(group, "/", func(c *aemeath.Ctx, in Create{{.Pascal}}In) (models.{{.Pascal}}, error) {
@@ -72,7 +83,7 @@ func {{.Pascal}}Handler(app *aemeath.App) {
 			return models.{{.Pascal}}{}, err
 		}
 		return item, nil
-	}, aemeath.Summary("Create a {{.Pascal}}"), aemeath.Tags("{{.Pascal}}"), aemeath.Status(201))
+	}, aemeath.Summary("Create a {{.Pascal}}"), aemeath.Tags("{{.Pascal}}"), aemeath.Status(201){{if .Auth}}, aemeath.RequireAuth(){{end}})
 
 	// GET {{.Prefix}}/{{.Route}}/{id}
 	aemeath.GET(group, "/{id}", func(c *aemeath.Ctx, in {{.Pascal}}ByIDIn) (models.{{.Pascal}}, error) {
@@ -81,7 +92,7 @@ func {{.Pascal}}Handler(app *aemeath.App) {
 			return item, notFoundOr{{.Pascal}}(err)
 		}
 		return item, nil
-	}, aemeath.Summary("Get a {{.Pascal}}"), aemeath.Tags("{{.Pascal}}"))
+	}, aemeath.Summary("Get a {{.Pascal}}"), aemeath.Tags("{{.Pascal}}"){{if .Auth}}, aemeath.RequireAuth(){{end}})
 
 	// PUT {{.Prefix}}/{{.Route}}/{id}
 	aemeath.PUT(group, "/{id}", func(c *aemeath.Ctx, in Update{{.Pascal}}In) (models.{{.Pascal}}, error) {
@@ -94,7 +105,7 @@ func {{.Pascal}}Handler(app *aemeath.App) {
 			return item, err
 		}
 		return item, nil
-	}, aemeath.Summary("Update a {{.Pascal}}"), aemeath.Tags("{{.Pascal}}"))
+	}, aemeath.Summary("Update a {{.Pascal}}"), aemeath.Tags("{{.Pascal}}"){{if .Auth}}, aemeath.RequireAuth(){{end}})
 
 	// DELETE {{.Prefix}}/{{.Route}}/{id}
 	aemeath.DELETE(group, "/{id}", func(c *aemeath.Ctx, in {{.Pascal}}ByIDIn) (struct{}, error) {
@@ -106,7 +117,7 @@ func {{.Pascal}}Handler(app *aemeath.App) {
 			return struct{}{}, aemeath.NotFound("{{.Pascal}} not found")
 		}
 		return struct{}{}, nil
-	}, aemeath.Summary("Delete a {{.Pascal}}"), aemeath.Tags("{{.Pascal}}"), aemeath.Status(204))
+	}, aemeath.Summary("Delete a {{.Pascal}}"), aemeath.Tags("{{.Pascal}}"), aemeath.Status(204){{if .Auth}}, aemeath.RequireAuth(){{end}})
 }
 
 // notFoundOr{{.Pascal}} turns "no such row" into a 404 and leaves any other error alone

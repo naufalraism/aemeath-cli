@@ -40,10 +40,13 @@ For production, `npm run build` in `web/` fills `web/dist`, which the Go server 
 
 ```bash
 aemeath generate api Product{{if .DB}} --db{{end}}   # CRUD handlers + tests, registered in main.go for you
+aemeath generate api Product{{if .DB}} --db{{end}} --auth   # the same, but only for logged-in users
 aemeath generate job SendEmail                      # a background job with a retrying runner
 aemeath generate docker                             # Dockerfile + docker-compose.yml
 aemeath ts --out web/src/api                        # TypeScript client, Zod schemas, React Query hooks
 ```
+
+Generated routes are open to anyone unless you pass `--auth`. `aemeath routes` lists which ones need a login: check it before the app is public.
 {{if .DB}}
 {{- if eq .Database "postgres"}}
 The database is PostgreSQL. The server reads its connection string from `DATABASE_URL`: copy `.env.example` to `.env`, which `aemeath dev` reads, start a development database with `docker compose up db` (it creates the `app` database), then run `aemeath dev`. Each generated resource creates its own table when the server starts. The generated handler tests use a temporary SQLite file, so they need no server.

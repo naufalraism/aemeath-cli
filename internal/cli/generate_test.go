@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -245,7 +246,7 @@ func TestGenerateJobCreatesTheJobAndRegistersTheRunnerOnce(t *testing.T) {
 
 func TestGenerateTestOnlyAndSimpleFiles(t *testing.T) {
 	dir := newProject(t)
-	if err := generateTestOnly(&bytes.Buffer{}, dir, "Task", "/api", true, false); err != nil {
+	if err := generateTestOnly(&bytes.Buffer{}, dir, "Task", "/api", true, false, false); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(read(t, dir, "handlers/task_test.go"), "sqlite.Open(") {
@@ -273,7 +274,7 @@ func TestGeneratedResourcesDoNotCollideInOnePackage(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := generateTestOnly(&bytes.Buffer{}, dir, "Extra", "", false, false); err != nil {
+	if err := generateTestOnly(&bytes.Buffer{}, dir, "Extra", "", false, false, false); err != nil {
 		t.Fatal(err)
 	}
 
@@ -313,6 +314,58 @@ func TestGeneratedResourcesDoNotCollideInOnePackage(t *testing.T) {
 				}
 				declared[key] = f
 			}
+		}
+	}
+}
+
+// Generated routes are open to anyone. That is fine while learning, but the
+// command and the file must say so, and --auth must close every route.
+func TestGenerateSaysWhoMayUseTheRoutes(t *testing.T) {
+	for _, db := range []bool{false, true} {
+		open, closed := newProject(t), newProject(t)
+		var out bytes.Buffer
+		if err := generateResource(&out, resourceOpts{Root: open, Name: "Product", DB: db, Prefix: "/api"}); err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{"⚠️  /api/products has no login check", "--auth"} {
+			if !strings.Contains(out.String(), want) {
+				t.Errorf("db=%v: the output lacks %q:\n%s", db, want, out.String())
+			}
+		}
+		src := read(t, open, "handlers/product.go")
+		if !strings.Contains(src, "no login check") || strings.Contains(src, ", aemeath.RequireAuth()") {
+			t.Errorf("db=%v: without --auth the file must say that the routes are open:\n%s", db, src)
+		}
+
+		out.Reset()
+		if err := generateResource(&out, resourceOpts{Root: closed, Name: "Product", DB: db, Prefix: "/api", Auth: true}); err != nil {
+			t.Fatal(err)
+		}
+		if s := out.String(); strings.Contains(s, "no login check") || !strings.Contains(s, "c.MarkAuthenticated") {
+			t.Errorf("db=%v: --auth must say what is still missing:\n%s", db, s)
+		}
+		src = read(t, closed, "handlers/product.go")
+		for _, method := range []string{"GET", "POST", "PUT", "DELETE"} {
+			if !strings.Contains(src, "aemeath."+method+"(group") {
+				t.Errorf("db=%v: no %s route", db, method)
+			}
+		}
+		if routes, protected := strings.Count(src, "(group, "), strings.Count(src, ", aemeath.RequireAuth()"); routes != 5 || protected != routes {
+			t.Errorf("db=%v: %d of %d routes need a login", db, protected, routes)
+		}
+		if test := read(t, closed, "handlers/product_test.go"); !strings.Contains(test, "func TestProductNeedsLogin(") {
+			t.Errorf("db=%v: no test that the routes refuse a visitor:\n%s", db, test)
+		}
+		assertParses(t, open, "handlers/product.go", "handlers/product_test.go")
+		assertParses(t, closed, "handlers/product.go", "handlers/product_test.go")
+
+		// "generate test --auth" writes the same tests as "generate api --auth".
+		again := newProject(t)
+		if err := generateTestOnly(io.Discard, again, "Product", "/api", db, true, false); err != nil {
+			t.Fatal(err)
+		}
+		if read(t, again, "handlers/product_test.go") != read(t, closed, "handlers/product_test.go") {
+			t.Errorf("db=%v: generate test --auth differs from generate api --auth", db)
 		}
 	}
 }
