@@ -115,7 +115,8 @@ func newNewCmd() *cobra.Command {
 		Long: `Creates a project, registers its first resource and runs 'go mod tidy'.
 
 Databases (--database, for the db and fullstack templates): sqlite (default), postgres, mysql.
-PostgreSQL and MySQL read DATABASE_URL, and docker-compose.yml starts a matching server.
+PostgreSQL and MySQL read DATABASE_URL. 'aemeath generate docker' in the project
+writes a docker-compose.yml that starts a matching server ('docker compose up -d db').
 
 Templates (--template):
   api        a minimal API (default)
