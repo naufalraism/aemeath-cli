@@ -145,6 +145,31 @@ func TestBodiesThroughRefsArraysAndMaps(t *testing.T) {
 	})
 }
 
+// Since v0.30.0 the framework writes a $ref that may be null as anyOf, and an
+// enum that may be null lists it. Neither is a change of the API by itself,
+// and changes inside are found in both spellings.
+func TestBothSpellingsOfNull(t *testing.T) {
+	ref := map[string]any{"$ref": "#/components/schemas/Item"}
+	old := map[string]any{"nullable": true, "allOf": []any{ref}}
+	now := map[string]any{"anyOf": []any{ref, map[string]any{"type": "object", "nullable": true, "enum": []any{nil}}}}
+	body := func(owner map[string]any, kinds ...any) map[string]any {
+		return map[string]any{"type": "object", "properties": map[string]any{
+			"owner": owner, "kind": map[string]any{"type": "string", "nullable": true, "enum": kinds},
+		}}
+	}
+	item := func(max float64) map[string]any {
+		return map[string]any{"Item": map[string]any{"type": "object", "properties": map[string]any{"name": map[string]any{"type": "string", "maxLength": max}}}}
+	}
+	assertChanges(t, compare(t, spec{body: body(old, "a", "b"), components: item(80)}, spec{body: body(now, "a", "b", nil), components: item(80)}), []string{})
+	assertChanges(t, compare(t, spec{body: body(now, "a", "b", nil), components: item(80)}, spec{body: body(now, "a", nil), components: item(40)}), []string{
+		`POST /things: request field "kind": no longer accepts "b"`,
+		`POST /things: request field "owner.name": max length 80 → 40`,
+	})
+	assertChanges(t, compare(t, spec{body: body(now, "a", nil), components: item(80)}, spec{body: body(ref, "a", nil), components: item(80)}), []string{
+		`POST /things: request field "owner": null is no longer accepted`,
+	})
+}
+
 func TestResponsesAreComparedFromTheClientsSide(t *testing.T) {
 	user := func(props map[string]any, req ...any) map[string]any {
 		return map[string]any{"type": "object", "properties": props, "required": req}

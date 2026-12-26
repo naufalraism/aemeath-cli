@@ -4,8 +4,8 @@
 // new.
 //
 // It reads the subset of OpenAPI 3.0 that Aemeath writes (paths,
-// parameters, JSON or form bodies, responses, components with $ref, allOf
-// around a $ref, nullable, the validation keywords), not every OpenAPI
+// parameters, JSON or form bodies, responses, components with $ref, allOf or
+// anyOf around a $ref, nullable, the validation keywords), not every OpenAPI
 // document. Its tests compare it with oasdiff on documents the framework
 // generates.
 package apidiff
@@ -106,7 +106,8 @@ func (d *doc) resolve(s obj) (obj, string) {
 }
 
 // normalize unwraps what Aemeath puts around a schema: allOf with one
-// member (a $ref with a description or nullable beside it) and $ref. It
+// member (a $ref with a description or nullable beside it), anyOf of a $ref
+// and null (what it writes since v0.30.0 for one that may be null) and $ref. It
 // returns the schema and whether it may be null.
 func (d *doc) normalize(s obj, seen map[string]bool) (obj, bool, string) {
 	nullable, _ := s["nullable"].(bool)
@@ -117,6 +118,11 @@ func (d *doc) normalize(s obj, seen map[string]bool) (obj, bool, string) {
 				nullable = true
 			}
 			s = inner
+			continue
+		}
+		if choices, ok := s["anyOf"].([]any); ok && len(choices) == 2 && onlyNull(choices[1]) {
+			s, _ = choices[0].(obj)
+			nullable = true
 			continue
 		}
 		break
@@ -525,10 +531,22 @@ func (d *differ) object(ep string, where loc, a, b obj, dir direction, seen map[
 	}
 }
 
+// onlyNull reports whether the schema allows null and nothing else.
+func onlyNull(schema any) bool {
+	s, _ := schema.(obj)
+	enum, _ := s["enum"].([]any)
+	return len(enum) == 1 && enum[0] == nil
+}
+
+// enumValues lists the values of an enum. A null among them is left out: it
+// goes with "nullable", which is compared by itself.
 func enumValues(s obj) []string {
 	list, _ := s["enum"].([]any)
 	out := make([]string, 0, len(list))
 	for _, v := range list {
+		if v == nil {
+			continue
+		}
 		b, _ := json.Marshal(v)
 		out = append(out, string(b))
 	}
