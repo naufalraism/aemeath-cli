@@ -105,6 +105,30 @@ jobs:
         AEMEATH_TEST_MYSQL_URL: root:root@tcp(localhost:3306)/generated_test
       run: go test ./internal/cli -run 'TestGeneratedProjectsBuild|TestFrameworkDocs' -v
 
+  docker:
+    name: generate docker (${{ matrix.template }} ${{ matrix.database }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - { template: api }
+        - { template: db, database: sqlite }
+        - { template: db, database: postgres }
+        - { template: db, database: mysql }
+        - { template: fullstack, database: sqlite }
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version-file: go.mod
+
+    - name: Build the image and start what generate docker wrote
+      run: |
+        go build -o "$RUNNER_TEMP/aemeath" ./cmd/aemeath
+        bash .github/docker-check.sh "$RUNNER_TEMP/aemeath" ${{ matrix.template }} ${{ matrix.database }}
+
   release-config:
     name: GoReleaser configuration
     runs-on: ubuntu-latest

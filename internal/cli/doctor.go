@@ -345,7 +345,7 @@ func checkDatabase(info projectInfo, env map[string]string) finding {
 	}
 	dsn := envValue(env, "DATABASE_URL")
 	if dsn == "" {
-		return finding{statusWarn, "DATABASE_URL is not set: the app cannot reach " + info.Database, "set it in .env (see .env.example), or start the database with docker compose up -d"}
+		return finding{statusWarn, "DATABASE_URL is not set: the app cannot reach " + info.Database, "set it in .env (see .env.example), or start the database with docker compose up -d db (aemeath generate docker writes the docker-compose.yml)"}
 	}
 	host := databaseHost(info.Database, dsn)
 	if host == "" {
@@ -353,7 +353,7 @@ func checkDatabase(info projectInfo, env map[string]string) finding {
 	}
 	c, err := net.DialTimeout("tcp", host, 3*time.Second)
 	if err != nil {
-		return finding{statusWarn, "the database at " + host + " does not answer", "start it (docker compose up -d db), or fix DATABASE_URL in .env"}
+		return finding{statusWarn, "the database at " + host + " does not answer", "start it (docker compose up -d db; aemeath generate docker writes the docker-compose.yml), or fix DATABASE_URL in .env"}
 	}
 	_ = c.Close()
 	return finding{statusOK, "the database at " + host + " answers", ""}

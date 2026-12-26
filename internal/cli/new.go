@@ -36,9 +36,10 @@ var modulePathRe = regexp.MustCompile(`^[A-Za-z0-9._~/-]+$`)
 var windowsDevice = regexp.MustCompile(`(?i)^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)`)
 
 // stdPackages are the top-level names of Go's standard library, and "cmd".
-var stdPackages = strings.Fields(`archive bufio builtin bytes cmd cmp compress container context crypto
+// arena and simd are experiments that "go list std" leaves out.
+var stdPackages = strings.Fields(`archive arena bufio builtin bytes cmd cmp compress container context crypto
 	database debug embed encoding errors expvar flag fmt go hash html image index io iter log maps
-	math mime net os path plugin reflect regexp runtime slices sort strconv strings structs sync
+	math mime net os path plugin reflect regexp runtime simd slices sort strconv strings structs sync
 	syscall testing text time unicode unique unsafe uuid weak`)
 
 // badModule says why Go cannot build a module with this path, or "". The go
@@ -114,7 +115,8 @@ func newNewCmd() *cobra.Command {
 		Long: `Creates a project, registers its first resource and runs 'go mod tidy'.
 
 Databases (--database, for the db and fullstack templates): sqlite (default), postgres, mysql.
-PostgreSQL and MySQL read DATABASE_URL, and docker-compose.yml starts a matching server.
+PostgreSQL and MySQL read DATABASE_URL. 'aemeath generate docker' in the project
+writes a docker-compose.yml that starts a matching server ('docker compose up -d db').
 
 Templates (--template):
   api        a minimal API (default)

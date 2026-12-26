@@ -24,7 +24,7 @@ func TestNewRefusesNamesThatCannotBuild(t *testing.T) {
 		return out.String(), err
 	}
 	for name, want := range map[string]string{
-		"time": "standard library", "net": "standard library", "go": "standard library", "vendor": "vendored", "toolchain": "Go keeps",
+		"time": "standard library", "net": "standard library", "go": "standard library", "simd": "standard library", "vendor": "vendored", "toolchain": "Go keeps",
 		"con": "Windows", "NUL": "Windows", "com1.app": "Windows",
 	} {
 		target := filepath.Join(t.TempDir(), name)
@@ -52,7 +52,20 @@ func TestStdPackagesIsComplete(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, pkg := range strings.Fields(string(out)) {
+	pkgs := strings.Fields(string(out))
+	root, err := exec.Command("go", "env", "GOROOT").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := filepath.Join(strings.TrimSpace(string(root)), "src")
+	files, _ := filepath.Glob(filepath.Join(src, "*", "*.go")) // experiments too
+	if len(files) == 0 {
+		t.Fatalf("no packages in %s", src)
+	}
+	for _, f := range files {
+		pkgs = append(pkgs, filepath.Base(filepath.Dir(f)))
+	}
+	for _, pkg := range pkgs {
 		first, _, _ := strings.Cut(pkg, "/")
 		if first != "internal" && first != "vendor" && !slices.Contains(stdPackages, first) {
 			t.Errorf("stdPackages lacks %q", first)
