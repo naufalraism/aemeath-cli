@@ -24,6 +24,15 @@ func TestChangelogNotes(t *testing.T) {
 	}
 }
 
+// From 1.0 on, an API may be removed a year after its "Deprecated" note, and
+// upgrade did not show that note.
+func TestChangelogNotesShowDeprecations(t *testing.T) {
+	src := "## [1.2.0] - 2027-05-01\n\n### Added\n\n- x\n\n### Deprecated\n\n- `Foo`: use `Bar`.\n\n### Fixed\n\n- y\n"
+	if got, want := changelogNotes(src, "v1.1.0", "v1.2.0"), "## v1.2.0: Deprecated\n\n- `Foo`: use `Bar`."; got != want {
+		t.Errorf("notes:\n%s\nwant:\n%s", got, want)
+	}
+}
+
 func TestUpgradeTarget(t *testing.T) {
 	for _, tc := range []struct{ project, to, want, err string }{
 		{"v0.19.0", "", frameworkVersion, ""},
