@@ -21,9 +21,17 @@ func TestDoctorSaysWhenGitCannotReadTheRepository(t *testing.T) {
 	if b, err := exec.Command("git", "-C", dir, "init", "-q").CombinedOutput(); err != nil {
 		t.Fatalf("%v %s", err, b)
 	}
+	// A safe.directory of the machine (a CI runner may trust every folder)
+	// would let git read the repository anyway: only this test's config counts.
+	empty := filepath.Join(t.TempDir(), "gitconfig")
+	write(t, filepath.Dir(empty), "gitconfig", "")
+	t.Setenv("GIT_CONFIG_GLOBAL", empty)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	t.Setenv("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1") // git's own switch for its tests
-	f := checkGitignore(t.Context(), dir)
-	if f.status != statusSkip || !strings.Contains(f.what, "dubious ownership") || !strings.Contains(f.fix, "git status") {
+	// A git built without that switch reads the repository anyway.
+	if exec.Command("git", "-C", dir, "status").Run() == nil {
+		t.Log("this git does not know GIT_TEST_ASSUME_DIFFERENT_OWNER: another owner is not tested")
+	} else if f := checkGitignore(t.Context(), dir); f.status != statusSkip || !strings.Contains(f.what, "dubious ownership") || !strings.Contains(f.fix, "git status") {
 		t.Errorf("a repository of somebody else: %+v", f)
 	}
 	t.Setenv("GIT_TEST_ASSUME_DIFFERENT_OWNER", "")
