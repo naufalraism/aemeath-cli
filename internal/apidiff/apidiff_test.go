@@ -105,7 +105,7 @@ func TestParameters(t *testing.T) {
 	after := spec{params: []any{q("limit", false, limit(50)), q("q", true, str), q("page", false, map[string]any{"type": "integer"}), q("tag", false, str), q("org", true, str)}}
 	assertChanges(t, compare(t, before, after), []string{
 		`POST /things: query parameter "limit": maximum 100 → 50`,
-		`POST /things: new required query parameter "org": requests without it get 400`,
+		`POST /things: new required query parameter "org": requests without it get 422`,
 		`POST /things: query parameter "page": the type changed from string to integer`,
 		`POST /things: query parameter "q" is now required`,
 		`POST /things: query parameter "sort" removed: the server now ignores it`,

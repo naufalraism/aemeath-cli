@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## [0.18.0] - 2026-12-27
+
+`aemeath new` writes framework **v0.35.0**; `aemeath generate` still needs **v0.19.0** or later.
+
+- **New projects start on framework v0.35.0** (was v0.34.0). It closes a hole that lets a small request fill the memory of a server whose input types contain themselves. **Upgrade existing projects**: `aemeath upgrade` shows what changes before you apply it.
+- **`aemeath doctor` says so when git cannot read the repository**, for example one that belongs to another user. It said that `.env` was safe.
+- **`aemeath doctor` finds a MySQL server whose address has no port** (`tcp(localhost)`): 3306, as the driver does.
+- **The API summary of `aemeath dev`** says that a request without a new required parameter gets `422`. It said `400`.
+
 ## [0.17.0] - 2026-12-27
 
 `aemeath new` writes framework **v0.34.0**; `aemeath generate` still needs **v0.19.0** or later.
