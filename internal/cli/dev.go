@@ -111,12 +111,36 @@ func relevant(ev fsnotify.Event) bool {
 	if !ev.Has(fsnotify.Write) && !ev.Has(fsnotify.Create) && !ev.Has(fsnotify.Rename) && !ev.Has(fsnotify.Remove) {
 		return false
 	}
-	base := filepath.Base(ev.Name)
+	return sourceFile(filepath.Base(ev.Name))
+}
+
+// sourceFile reports whether the server is built from, or reads, such a file.
+func sourceFile(base string) bool {
 	switch base {
 	case "go.mod", "go.sum", ".env":
 		return true
 	}
 	return strings.HasSuffix(base, ".go") && !strings.HasSuffix(base, "_test.go")
+}
+
+// holdsSource reports whether there is a source file in or below root.
+func holdsSource(root string) bool {
+	found := false
+	_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return nil
+		case d.IsDir():
+			if path != root && ignoredDir(d.Name()) {
+				return filepath.SkipDir
+			}
+		case sourceFile(d.Name()):
+			found = true
+			return filepath.SkipAll
+		}
+		return nil
+	})
+	return found
 }
 
 // addTree watches root and every directory below it that is not ignored.
@@ -294,6 +318,12 @@ func runDev(ctx context.Context, opts devOptions) error {
 			if ev.Has(fsnotify.Create) {
 				if info, err := os.Stat(ev.Name); err == nil && info.IsDir() && !ignoredDir(info.Name()) {
 					_ = addTree(watcher, ev.Name)
+					// One that was moved in, or filled before it was watched,
+					// has files no event comes for.
+					if holdsSource(ev.Name) {
+						say("🔄 Change detected: %s", ev.Name)
+						schedule()
+					}
 				}
 			}
 			if relevant(ev) {
