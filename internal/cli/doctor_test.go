@@ -165,7 +165,9 @@ func TestDoctorCommand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if failed != 1 || !strings.Contains(out.String(), "❌ .env is not in .gitignore") {
+	// "not in .gitignore", or "not ignored by git" where the temporary folder
+	// lies in a repository, as with a home folder that is one.
+	if failed != 1 || !strings.Contains(out.String(), "❌ .env is not i") || !strings.Contains(out.String(), "its secrets would be committed") {
 		t.Errorf("failed = %d:\n%s", failed, out.String())
 	}
 	for _, want := range []string{"framework " + frameworkVersion + "; v99.0.0 is out", "; v99.0.0 is out\n   👉 go install"} {
