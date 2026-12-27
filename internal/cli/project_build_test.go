@@ -169,12 +169,15 @@ func TestGeneratedProjectsBuild(t *testing.T) {
 			// AEMEATH_TEST_POSTGRES_URL or AEMEATH_TEST_MYSQL_URL that is the
 			// real server.
 			if withDB || tc.addDB != "" {
-				attack, err := os.ReadFile(filepath.Join("testdata", "sqlattack_test.go.txt"))
-				if err != nil {
-					t.Fatal(err)
-				}
-				if err := os.WriteFile(filepath.Join(root, "handlers", "orderitem_sqlattack_test.go"), attack, 0o600); err != nil {
-					t.Fatal(err)
+				// And a deleted row must stay deleted (testdata/deletedrow_test.go.txt).
+				for _, name := range []string{"sqlattack", "deletedrow"} {
+					src, err := os.ReadFile(filepath.Join("testdata", name+"_test.go.txt"))
+					if err != nil {
+						t.Fatal(err)
+					}
+					if err := os.WriteFile(filepath.Join(root, "handlers", "orderitem_"+name+"_test.go"), src, 0o600); err != nil {
+						t.Fatal(err)
+					}
 				}
 			}
 			// The time limit of a generated job only works if its method matches the
