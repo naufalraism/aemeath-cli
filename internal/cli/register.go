@@ -41,6 +41,7 @@ func detectDatabase(root string) string {
 	if err != nil {
 		return dbSQLite
 	}
+	src = withoutComments(src)
 	switch {
 	case postgresOpenRe.Match(src):
 		return dbPostgres
@@ -59,7 +60,7 @@ const sqliteOpen = `sqlite.Open(cmp.Or(os.Getenv("DATABASE_PATH"), "app.db"))`
 // registers none (an API without a database).
 func projectDatabase(root string) string {
 	src, err := os.ReadFile(filepath.Join(root, "main.go"))
-	if err != nil || !dbPluginWire(dbSQLite).Already.Match(src) {
+	if err != nil || !dbPluginWire(dbSQLite).Already.Match(withoutComments(src)) {
 		return ""
 	}
 	return detectDatabase(root)
