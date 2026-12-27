@@ -241,7 +241,7 @@ func (d *differ) parameters(ep string, a, b obj) {
 		reqB, _ := q["required"].(bool)
 		if !ok {
 			if reqB {
-				d.add(Breaking, ep, "new required %s: requests without it get 400", paramLoc(k))
+				d.add(Breaking, ep, "new required %s: requests without it get 422", paramLoc(k))
 			} else {
 				d.add(Info, ep, "new optional %s", paramLoc(k))
 			}
