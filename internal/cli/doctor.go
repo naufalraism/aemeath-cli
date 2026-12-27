@@ -363,15 +363,10 @@ func checkDatabase(info projectInfo, env map[string]string) finding {
 	return finding{statusOK, "the database at " + host + " answers", ""}
 }
 
-var mysqlHostRe = regexp.MustCompile(`@tcp\(([^)]+)\)`)
-
 // databaseHost returns host:port from a PostgreSQL URL or a MySQL DSN.
 func databaseHost(db, dsn string) string {
 	if db == "mysql" {
-		if m := mysqlHostRe.FindStringSubmatch(dsn); m != nil {
-			return m[1]
-		}
-		return ""
+		return mysqlHost(dsn)
 	}
 	u, err := url.Parse(dsn)
 	if err != nil || u.Hostname() == "" {
@@ -409,6 +404,25 @@ func checkFrontend(ctx context.Context, dir string, info projectInfo) []finding 
 
 // checkGeneratedTS builds the app and compares what it writes with
 // web/src/api: files left behind after a change to the Go routes.
+// mysqlHost reads user:password@protocol(address)/database, as the driver
+// does: from the last slash and the last @ before it, since a password may have
+// both. The protocol, the address and the port may be left out.
+func mysqlHost(dsn string) string {
+	head := dsn[:max(strings.LastIndexByte(dsn, '/'), 0)]
+	protocol, addr, _ := strings.Cut(head[strings.LastIndexByte(head, '@')+1:], "(")
+	addr = strings.TrimSuffix(addr, ")")
+	if protocol != "" && protocol != "tcp" {
+		return "" // a socket on this machine
+	}
+	if addr == "" {
+		return "127.0.0.1:3306"
+	}
+	if _, _, err := net.SplitHostPort(addr); err != nil {
+		return net.JoinHostPort(strings.Trim(addr, "[]"), "3306")
+	}
+	return addr
+}
+
 func checkGeneratedTS(ctx context.Context, dir string) finding {
 	api := filepath.Join(dir, "web", "src", "api")
 	if !fileExists(filepath.Join(api, "client.ts")) {
