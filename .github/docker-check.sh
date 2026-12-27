@@ -9,7 +9,24 @@ set -euo pipefail
 aemeath=$(realpath "$1") template=$2 database=${3:-}
 dir=$(mktemp -d)
 cd "$dir"
-"$aemeath" new shop --template "$template" ${database:+--database "$database"}
+
+# Making the project and the images downloads from the network. One timeout of a server
+# (sum.golang.org, a registry) is not a fault of this repository, so both get
+# three tries; a real fault fails all three.
+retry() {
+	local try
+	for try in 1 2 3; do
+		if "$@"; then return 0; fi
+		echo "::warning::try $try of 3 failed: $*"
+		sleep $((try * ${RETRY_WAIT:-10}))
+	done
+	return 1
+}
+create() {
+	rm -rf shop
+	"$aemeath" new shop --template "$template" ${database:+--database "$database"}
+}
+retry create
 cd shop
 "$aemeath" generate docker
 
@@ -22,7 +39,8 @@ cleanup() {
 trap cleanup EXIT
 
 base=http://127.0.0.1:3000
-docker compose up --build --detach --wait --wait-timeout 180
+retry docker compose create --build # builds and pulls, starts nothing: a start that fails is not tried again
+docker compose up --detach --wait --wait-timeout 180
 curl --fail --silent --show-error "$base/readyz"
 echo
 

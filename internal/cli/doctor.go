@@ -244,21 +244,21 @@ func checkGitignore(ctx context.Context, dir string) finding {
 	if errEnv != nil && errEx != nil {
 		return finding{}
 	}
-	if fileExists(filepath.Join(dir, ".git")) {
-		if runQuiet(ctx, dir, "git", "ls-files", "--", ".env") != "" {
-			// git ignores only files it does not have yet.
-			return finding{statusFail, ".env is in git already: whoever can read the repository has its secrets", "git rm --cached .env, add a line .env to .gitignore if it has none, commit, and replace every password and key in it: the old ones stay in the history"}
-		}
-		cmd := exec.CommandContext(ctx, "git", "check-ignore", "-q", ".env")
-		cmd.Dir = dir
-		err := cmd.Run()
-		var exit *exec.ExitError
-		switch {
-		case err == nil:
-			return finding{statusOK, ".env is ignored by git", ""}
-		case errors.As(err, &exit) && exit.ExitCode() == 1:
-			return finding{statusFail, ".env is not ignored by git: its secrets would be committed", "add a line .env to .gitignore"}
-		}
+	// Asked of git itself: the repository may start in a folder above. Without
+	// git, or outside a repository, both commands fail and .gitignore decides.
+	if runQuiet(ctx, dir, "git", "ls-files", "--", ".env") != "" {
+		// git ignores only files it does not have yet.
+		return finding{statusFail, ".env is in git already: whoever can read the repository has its secrets", "git rm --cached .env, add a line .env to .gitignore if it has none, commit, and replace every password and key in it: the old ones stay in the history"}
+	}
+	cmd := exec.CommandContext(ctx, "git", "check-ignore", "-q", ".env")
+	cmd.Dir = dir
+	err := cmd.Run()
+	var exit *exec.ExitError
+	switch {
+	case err == nil:
+		return finding{statusOK, ".env is ignored by git", ""}
+	case errors.As(err, &exit) && exit.ExitCode() == 1:
+		return finding{statusFail, ".env is not ignored by git: its secrets would be committed", "add a line .env to .gitignore"}
 	}
 	src, _ := os.ReadFile(filepath.Join(dir, ".gitignore"))
 	for _, line := range strings.Split(string(src), "\n") {
