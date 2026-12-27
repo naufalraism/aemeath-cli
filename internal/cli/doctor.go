@@ -430,7 +430,7 @@ func checkFrontend(ctx context.Context, dir string, info projectInfo) []finding 
 	}
 	web := filepath.Join(dir, "web")
 	if !fileExists(filepath.Join(web, "node_modules")) {
-		return append(out, finding{statusWarn, "web/node_modules is missing: the frontend's packages are not installed", "cd web && npm install"})
+		return append(out, finding{statusWarn, "web/node_modules is missing: the frontend's packages are not installed", "npm install, in web/"})
 	}
 	var missing []string
 	for _, pkg := range []string{"zod", "@tanstack/react-query"} {
@@ -440,7 +440,7 @@ func checkFrontend(ctx context.Context, dir string, info projectInfo) []finding 
 		}
 	}
 	if len(missing) > 0 {
-		out = append(out, finding{statusWarn, "not installed in web/: " + strings.Join(missing, ", "), "cd web && npm install"})
+		out = append(out, finding{statusWarn, "not installed in web/: " + strings.Join(missing, ", "), "npm install, in web/"})
 	} else {
 		out = append(out, finding{statusOK, "the frontend's packages are installed", ""})
 	}

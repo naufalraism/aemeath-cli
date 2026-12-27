@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## [0.19.0] - 2026-12-27
+
+`aemeath new` writes framework **v0.36.0**; `aemeath generate` still needs **v0.19.0** or later.
+
+- **New projects start on framework v0.36.0** (was v0.35.0).
+- **`aemeath dev` rebuilds when a folder arrives with its files in it**, moved in or unzipped. It waited for the next change.
+- **The commands it tells you to run work in Windows PowerShell**: one on a line. `cd my-app && aemeath dev` is a syntax error in the PowerShell that Windows comes with.
+- **`aemeath upgrade --to v0.X.0` shows the command with `--to`.** The one it showed installed another version.
+
 ## [0.18.0] - 2026-12-27
 
 `aemeath new` writes framework **v0.35.0**; `aemeath generate` still needs **v0.19.0** or later.
