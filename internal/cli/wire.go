@@ -312,14 +312,15 @@ func importEdit(src []byte, fset *token.FileSet, file *ast.File, specs []string)
 // atomicWrite replaces a file in one step. When path is a link, the file it
 // points to is replaced and the link stays.
 func atomicWrite(path string, content []byte) error {
-	if target, err := filepath.EvalSymlinks(path); err == nil {
-		path = target
+	target := path // errors name path, the file the user knows
+	if t, err := filepath.EvalSymlinks(path); err == nil {
+		target = t
 	}
 	mode := os.FileMode(0o644)
-	if info, err := os.Stat(path); err == nil {
+	if info, err := os.Stat(target); err == nil {
 		mode = info.Mode().Perm()
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".aemeath-*.tmp")
+	tmp, err := os.CreateTemp(filepath.Dir(target), ".aemeath-*.tmp")
 	if err != nil {
 		return err
 	}
@@ -337,7 +338,7 @@ func atomicWrite(path string, content []byte) error {
 		_ = os.Remove(name)
 		return err
 	}
-	if err := os.Rename(name, path); err != nil {
+	if err := os.Rename(name, target); err != nil {
 		_ = os.Remove(name)
 		return fmt.Errorf("replacing %s: %w", path, err)
 	}
