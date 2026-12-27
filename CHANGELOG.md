@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## [0.17.0] - 2026-12-27
+
+`aemeath new` writes framework **v0.34.0**; `aemeath generate` still needs **v0.19.0** or later.
+
+- **New projects start on framework v0.34.0** (was v0.33.0). It closes a hole in the sessions that keep their data in memory. **Upgrade existing projects**: `aemeath upgrade` shows what changes before you apply it.
+- **`aemeath doctor` finds the repository around the project.** In a folder of a larger repository it did not notice that `.env` was committed, and called a `.env` that the outer `.gitignore` covers a danger.
+- CI tries again when a download of the `generate docker` check fails.
+
 ## [0.16.0] - 2026-12-27
 
 `aemeath new` writes framework **v0.33.0**; `aemeath generate` still needs **v0.19.0** or later.
