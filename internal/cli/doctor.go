@@ -245,6 +245,10 @@ func checkGitignore(ctx context.Context, dir string) finding {
 		return finding{}
 	}
 	if fileExists(filepath.Join(dir, ".git")) {
+		if runQuiet(ctx, dir, "git", "ls-files", "--", ".env") != "" {
+			// git ignores only files it does not have yet.
+			return finding{statusFail, ".env is in git already: whoever can read the repository has its secrets", "git rm --cached .env, add a line .env to .gitignore if it has none, commit, and replace every password and key in it: the old ones stay in the history"}
+		}
 		cmd := exec.CommandContext(ctx, "git", "check-ignore", "-q", ".env")
 		cmd.Dir = dir
 		err := cmd.Run()

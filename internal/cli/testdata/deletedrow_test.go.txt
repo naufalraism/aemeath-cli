@@ -1,0 +1,45 @@
+package handlers_test
+
+// Written into generated projects by the CLI's TestGeneratedProjectsBuild
+// (not part of any template), like sqlattack_test.go.txt.
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"sync"
+	"testing"
+)
+
+// An item that DELETE answered 204 for stays deleted, also when somebody
+// changes it at the same moment. The handler read it and then used GORM's
+// Save, which inserts a row that is gone: about half of these came back.
+func TestOrderItemDeletedDuringAnUpdateStaysDeleted(t *testing.T) {
+	h := newOrderItemApp(t)
+	back := 0
+	const rounds = 60
+	for range rounds {
+		rec := sendOrderItem(h, "POST", "/order-items", `{"name":"a"}`)
+		var item struct {
+			ID uint `json:"id"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &item); err != nil || rec.Code != http.StatusCreated {
+			t.Fatalf("POST: %d %s", rec.Code, rec.Body)
+		}
+		path := fmt.Sprintf("/order-items/%d", item.ID)
+		var wg sync.WaitGroup
+		deleted, updated := 0, 0
+		wg.Go(func() { updated = sendOrderItem(h, "PUT", path, `{"name":"b"}`).Code })
+		wg.Go(func() { deleted = sendOrderItem(h, "DELETE", path, "").Code })
+		wg.Wait()
+		if deleted != http.StatusNoContent || (updated != http.StatusOK && updated != http.StatusNotFound) {
+			t.Fatalf("DELETE %d, PUT %d", deleted, updated)
+		}
+		if sendOrderItem(h, "GET", path, "").Code != http.StatusNotFound {
+			back++
+		}
+	}
+	if back > 0 {
+		t.Errorf("%d of %d deleted items came back", back, rounds)
+	}
+}

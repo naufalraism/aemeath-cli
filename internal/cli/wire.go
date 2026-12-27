@@ -6,6 +6,7 @@ import (
 	"go/ast"
 	"go/format"
 	"go/parser"
+	"go/scanner"
 	"go/token"
 	"os"
 	"path/filepath"
@@ -77,7 +78,7 @@ func wireMain(dir string, spec wireSpec) (wireResult, error) {
 		}
 		return wireResult{}, err
 	}
-	if spec.Already != nil && spec.Already.Match(src) {
+	if spec.Already != nil && spec.Already.Match(withoutComments(src)) {
 		return wireResult{Outcome: alreadyWired}, nil
 	}
 
@@ -89,6 +90,41 @@ func wireMain(dir string, spec wireSpec) (wireResult, error) {
 		return wireResult{}, err
 	}
 	return wireResult{Outcome: wired}, nil
+}
+
+// withoutComments returns Go source with its comments blanked out. What a
+// comment says is not registered: a line that was commented out counted as
+// done, and nothing was added.
+func withoutComments(src []byte) []byte {
+	out := append([]byte(nil), src...)
+	fset := token.NewFileSet()
+	file := fset.AddFile("", fset.Base(), len(src))
+	var s scanner.Scanner
+	s.Init(file, src, func(token.Position, string) {}, scanner.ScanComments) // source that does not parse is read as far as it goes
+	for {
+		pos, tok, lit := s.Scan()
+		if tok == token.EOF {
+			return out
+		}
+		if tok != token.COMMENT {
+			continue
+		}
+		// Its end is looked for in src: lit is shorter in a file with Windows
+		// line ends, since the scanner drops their \r.
+		start, end := file.Offset(pos), "\n"
+		if strings.HasPrefix(lit, "/*") {
+			end = "*/"
+		}
+		stop := len(src)
+		if i := bytes.Index(src[start:], []byte(end)); i >= 0 {
+			stop = start + i + len(end)
+		}
+		for i := start; i < stop; i++ {
+			if out[i] != '\n' {
+				out[i] = ' '
+			}
+		}
+	}
 }
 
 // edit replaces src[start:end] with text. All edits are computed against the
@@ -273,12 +309,18 @@ func importEdit(src []byte, fset *token.FileSet, file *ast.File, specs []string)
 	}
 }
 
+// atomicWrite replaces a file in one step. When path is a link, the file it
+// points to is replaced and the link stays.
 func atomicWrite(path string, content []byte) error {
+	target := path // errors name path, the file the user knows
+	if t, err := filepath.EvalSymlinks(path); err == nil {
+		target = t
+	}
 	mode := os.FileMode(0o644)
-	if info, err := os.Stat(path); err == nil {
+	if info, err := os.Stat(target); err == nil {
 		mode = info.Mode().Perm()
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".aemeath-*.tmp")
+	tmp, err := os.CreateTemp(filepath.Dir(target), ".aemeath-*.tmp")
 	if err != nil {
 		return err
 	}
@@ -296,7 +338,7 @@ func atomicWrite(path string, content []byte) error {
 		_ = os.Remove(name)
 		return err
 	}
-	if err := os.Rename(name, path); err != nil {
+	if err := os.Rename(name, target); err != nil {
 		_ = os.Remove(name)
 		return fmt.Errorf("replacing %s: %w", path, err)
 	}

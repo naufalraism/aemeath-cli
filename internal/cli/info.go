@@ -59,7 +59,7 @@ func collectInfo(ctx context.Context, dir string) projectInfo {
 
 	info.Template = "api"
 	if main, err := os.ReadFile(filepath.Join(dir, "main.go")); err == nil {
-		if m := dbImport.FindSubmatch(main); m != nil {
+		if m := dbImport.FindSubmatch(withoutComments(main)); m != nil {
 			info.Database = string(m[1])
 			info.Template = "db"
 		}
