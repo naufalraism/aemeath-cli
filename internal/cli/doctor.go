@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -245,8 +246,12 @@ func checkGitignore(ctx context.Context, dir string) finding {
 		return finding{}
 	}
 	// Asked of git itself: the repository may start in a folder above. Without
-	// git, or outside a repository, both commands fail and .gitignore decides.
-	if runQuiet(ctx, dir, "git", "ls-files", "--", ".env") != "" {
+	// git, or outside a repository, .gitignore decides.
+	tracked, why := gitTracks(ctx, dir, ".env")
+	if why != "" {
+		return finding{statusSkip, ".env was not checked: git cannot read the repository (" + why + ")", "git status shows why, and what to do; then run aemeath doctor again"}
+	}
+	if tracked {
 		// git ignores only files it does not have yet.
 		return finding{statusFail, ".env is in git already: whoever can read the repository has its secrets", "git rm --cached .env, add a line .env to .gitignore if it has none, commit, and replace every password and key in it: the old ones stay in the history"}
 	}
@@ -268,6 +273,27 @@ func checkGitignore(ctx context.Context, dir string) finding {
 		}
 	}
 	return finding{statusFail, ".env is not in .gitignore: its secrets would be committed", "add a line .env to .gitignore"}
+}
+
+// gitTracks reports whether git has the file name in dir. why is the reason
+// when there is a repository that git does not read, such as one of another
+// user: what is in it is not known then.
+func gitTracks(ctx context.Context, dir, name string) (tracked bool, why string) {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "git", "ls-files", "--", name)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "LC_ALL=C") // its messages in English
+	out, err := cmd.Output()
+	var exit *exec.ExitError
+	if errors.As(err, &exit) {
+		msg := strings.TrimPrefix(firstLine(strings.TrimSpace(string(exit.Stderr))), "fatal: ")
+		if strings.HasPrefix(msg, "not a git repository") {
+			return false, ""
+		}
+		return false, cmp.Or(msg, exit.Error())
+	}
+	return len(bytes.TrimSpace(out)) > 0, "" // without git: false
 }
 
 // envValue is the value the server gets when "aemeath dev" starts it: a
@@ -378,6 +404,25 @@ func databaseHost(db, dsn string) string {
 	return u.Host
 }
 
+// mysqlHost reads user:password@protocol(address)/database, as the driver
+// does: from the last slash and the last @ before it, since a password may have
+// both. The protocol, the address and the port may be left out.
+func mysqlHost(dsn string) string {
+	head := dsn[:max(strings.LastIndexByte(dsn, '/'), 0)]
+	protocol, addr, _ := strings.Cut(head[strings.LastIndexByte(head, '@')+1:], "(")
+	addr = strings.TrimSuffix(addr, ")")
+	if protocol != "" && protocol != "tcp" {
+		return "" // a socket on this machine
+	}
+	if addr == "" {
+		return "127.0.0.1:3306"
+	}
+	if _, _, err := net.SplitHostPort(addr); err != nil {
+		return net.JoinHostPort(strings.Trim(addr, "[]"), "3306")
+	}
+	return addr
+}
+
 func checkFrontend(ctx context.Context, dir string, info projectInfo) []finding {
 	var out []finding
 	if info.Node == "" || info.NPM == "" {
@@ -404,25 +449,6 @@ func checkFrontend(ctx context.Context, dir string, info projectInfo) []finding 
 
 // checkGeneratedTS builds the app and compares what it writes with
 // web/src/api: files left behind after a change to the Go routes.
-// mysqlHost reads user:password@protocol(address)/database, as the driver
-// does: from the last slash and the last @ before it, since a password may have
-// both. The protocol, the address and the port may be left out.
-func mysqlHost(dsn string) string {
-	head := dsn[:max(strings.LastIndexByte(dsn, '/'), 0)]
-	protocol, addr, _ := strings.Cut(head[strings.LastIndexByte(head, '@')+1:], "(")
-	addr = strings.TrimSuffix(addr, ")")
-	if protocol != "" && protocol != "tcp" {
-		return "" // a socket on this machine
-	}
-	if addr == "" {
-		return "127.0.0.1:3306"
-	}
-	if _, _, err := net.SplitHostPort(addr); err != nil {
-		return net.JoinHostPort(strings.Trim(addr, "[]"), "3306")
-	}
-	return addr
-}
-
 func checkGeneratedTS(ctx context.Context, dir string) finding {
 	api := filepath.Join(dir, "web", "src", "api")
 	if !fileExists(filepath.Join(api, "client.ts")) {
