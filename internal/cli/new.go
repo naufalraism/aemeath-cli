@@ -35,6 +35,9 @@ var modulePathRe = regexp.MustCompile(`^[A-Za-z0-9._~/-]+$`)
 // an extension.
 var windowsDevice = regexp.MustCompile(`(?i)^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)`)
 
+// tildeDigits matches the short names Windows gives long file names (PROGRA~1).
+var tildeDigits = regexp.MustCompile(`~[0-9]+(\.|$)`)
+
 // stdPackages are the top-level names of Go's standard library, and "cmd".
 // arena and simd are experiments that "go list std" leaves out.
 var stdPackages = strings.Fields(`archive arena bufio builtin bytes cmd cmp compress container context crypto
@@ -43,8 +46,25 @@ var stdPackages = strings.Fields(`archive arena bufio builtin bytes cmd cmp comp
 	syscall testing text time unicode unique unsafe uuid weak`)
 
 // badModule says why Go cannot build a module with this path, or "". The go
-// command creates such a module without a word, and every build then fails.
+// command creates some of these without a word, and every build then fails.
 func badModule(module string) string {
+	if strings.HasPrefix(module, "-") {
+		return "it starts with a dash"
+	}
+	for _, elem := range strings.Split(module, "/") {
+		switch {
+		case elem == "":
+			return "it has an empty part: no slash at the start or the end, and no two in a row"
+		case strings.HasSuffix(elem, "."):
+			return "a part of it ends with a dot"
+		case strings.HasPrefix(elem, "~"):
+			return "a part of it starts with ~"
+		case windowsDevice.MatchString(elem):
+			return "Windows reserves " + elem + " for a device"
+		case tildeDigits.MatchString(elem):
+			return "a part of it ends like a short name of Windows (" + elem + ")"
+		}
+	}
 	first, _, _ := strings.Cut(module, "/")
 	switch {
 	case first == "vendor":
