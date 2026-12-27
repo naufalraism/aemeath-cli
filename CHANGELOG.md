@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## [0.15.0] - 2026-12-27
+
+`aemeath new` writes framework **v0.32.0**; `aemeath generate` still needs **v0.19.0** or later.
+
+- **New projects start on framework v0.32.0** (was v0.31.0). It closes holes in uploads, sessions and logins. **Upgrade existing projects**: `aemeath upgrade` shows what changes before you apply it.
+
 ## [0.14.0] - 2026-12-26
 
 `aemeath new` writes framework **v0.31.0**; `aemeath generate` still needs **v0.19.0** or later.
