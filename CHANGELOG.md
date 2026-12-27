@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## [0.16.0] - 2026-12-27
+
+`aemeath new` writes framework **v0.33.0**; `aemeath generate` still needs **v0.19.0** or later.
+
+- **`aemeath generate api --db`: a deleted item stays deleted.** When somebody changed an item while another person deleted it, it could come back after the server had answered `204`. That is in the code of every project made with `-t db` or `-t fullstack` and with `generate api --db`: **change the `PUT` handlers of existing projects** as the notes of framework v0.33.0 show (`aemeath upgrade` prints them).
+- **New projects start on framework v0.33.0** (was v0.32.0).
+- **A registration that is commented out in `main.go` does not count.** `aemeath generate` said "already registers" and added nothing.
+- **`.env`**: a comment after a quoted value may hold a quote, a tab starts a comment too, and files written by Notepad (with a byte order mark) or PowerShell 5 (UTF-16) are read.
+- **`aemeath doctor` says so when `.env` is in git already**, and what to do. It advised a line in `.gitignore`, which changes nothing then.
+- **`aemeath new --module` refuses a path Go cannot use**, such as `../x` or `/app`. It said "created", and nothing could be built.
+- **A `main.go` that is a link stays one** when `aemeath generate` edits it.
+
 ## [0.15.0] - 2026-12-27
 
 `aemeath new` writes framework **v0.32.0**; `aemeath generate` still needs **v0.19.0** or later.
