@@ -278,7 +278,7 @@ func runNew(cmd *cobra.Command, target, module, replace, template, database stri
 			}
 		}
 		if !generated {
-			outf(out, "👉 Then generate them: cd %s && aemeath ts --out web/src/api\n", target)
+			outf(out, "👉 Then generate them:\n     cd %s\n     aemeath ts --out web/src/api\n", target)
 		}
 	}
 
@@ -286,11 +286,13 @@ func runNew(cmd *cobra.Command, target, module, replace, template, database stri
 	return nil
 }
 
+// printNextSteps has one command on a line: "a && b" is a syntax error in the
+// PowerShell that Windows comes with.
 func printNextSteps(out io.Writer, target string, tpl projectTemplate) {
 	if tpl.Web {
-		outf(out, "👉 Next, in two terminals:\n     cd %s && aemeath dev --ts-out web/src/api\n     cd %s/web && npm install && npm run dev      (then open http://localhost:5173)\n", target, target)
+		outf(out, "👉 Next, in one terminal:\n     cd %s\n     aemeath dev --ts-out web/src/api\n   and in a second one:\n     cd %s/web\n     npm install\n     npm run dev      (then open http://localhost:5173)\n", target, target)
 	} else {
-		outf(out, "👉 Next: cd %s && aemeath dev\n", target)
+		outf(out, "👉 Next:\n     cd %s\n     aemeath dev\n", target)
 	}
 	outln(out, "💡 All commands: aemeath help   (details: aemeath <command> --help)")
 }

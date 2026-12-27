@@ -237,7 +237,11 @@ func runUpgrade(ctx context.Context, dir string, apply bool, to string, out io.W
 		outf(out, "\nNo breaking changes or security notes between %s and %s.\n", orUnknown(v.project), target)
 	}
 	if !apply {
-		outf(out, "\nRun 'aemeath upgrade --apply' to upgrade the framework to %s.\n", target)
+		flags := "--apply"
+		if to != "" {
+			flags += " --to " + to // without it --apply goes to another version
+		}
+		outf(out, "\nRun 'aemeath upgrade %s' to upgrade the framework to %s.\n", flags, target)
 		return nil
 	}
 

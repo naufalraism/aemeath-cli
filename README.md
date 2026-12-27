@@ -52,8 +52,14 @@ aemeath new my-app --replace ../aemeath  # use a local framework checkout
 For `fullstack`, run two terminals:
 
 ```bash
-cd my-app && aemeath dev --ts-out web/src/api     # the API, and the TypeScript files kept in sync
-cd my-app/web && npm install && npm run dev       # http://localhost:5173, proxies /api to Go
+# first terminal: the API, and the TypeScript files kept in sync
+cd my-app
+aemeath dev --ts-out web/src/api
+
+# second terminal: http://localhost:5173, proxies /api to Go
+cd my-app/web
+npm install
+npm run dev
 ```
 
 `npm run build` fills `web/dist`, which the Go server serves at `/`.
