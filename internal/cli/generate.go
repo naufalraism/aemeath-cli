@@ -97,6 +97,9 @@ func generateResource(out io.Writer, o resourceOpts) error {
 	if prefix+"/"+names.Route == "/docs" && servesDocs(o.Root) {
 		return fmt.Errorf("the routes of %s would be at /docs, where main.go has the API docs, and the server could not start; give them a prefix: --prefix /api", names.Pascal)
 	}
+	if prefix+"/"+names.Route == "/assets" && fileExists(filepath.Join(o.Root, viteConfig)) {
+		return fmt.Errorf("the routes of %s would be at /assets, where the built React app has its scripts, and its pages would stay empty; give them a prefix: --prefix /api", names.Pascal)
+	}
 	data := genData{Names: names, Module: module, Prefix: prefix, DB: o.DB, Auth: o.Auth}
 	if o.DB {
 		data.Database = o.Database
@@ -148,6 +151,7 @@ func generateResource(out io.Writer, o resourceOpts) error {
 	if o.NoWire {
 		printManualHandlerWiring(out, module, names, o.DB)
 		printAccess(out, prefix+"/"+names.Route, o.Auth)
+		printNotForwarded(out, o.Root, prefix+"/"+names.Route)
 		return nil
 	}
 	if o.DB {
@@ -160,7 +164,34 @@ func generateResource(out io.Writer, o resourceOpts) error {
 		"handlers." + names.Pascal + "Handler(app)",
 	}, fmt.Sprintf("import %q", module+"/handlers"))
 	printAccess(out, prefix+"/"+names.Route, o.Auth)
+	printNotForwarded(out, o.Root, prefix+"/"+names.Route)
 	return nil
+}
+
+var viteConfig = filepath.Join("web", "vite.config.ts")
+
+// forwardedRe finds the paths in the proxy section of vite.config.ts.
+var forwardedRe = regexp.MustCompile("[\"'](/[^\"']*)[\"']\\s*:")
+
+// printNotForwarded says so when the React app in web/ cannot reach the routes
+// while developing: Vite answers a path it does not forward with a page, and
+// the client reports invalid JSON.
+func printNotForwarded(out io.Writer, root, path string) {
+	src, err := os.ReadFile(filepath.Join(root, viteConfig))
+	if err != nil {
+		return
+	}
+	forwarded := forwardedRe.FindAllSubmatch(src, -1)
+	for _, m := range forwarded {
+		if strings.HasPrefix(path, string(m[1])) {
+			return
+		}
+	}
+	if len(forwarded) == 0 {
+		return // no proxy section of a kind this reads
+	}
+	outf(out, "⚠️  The React app cannot reach %s while developing: web/vite.config.ts forwards only other paths to Go.\n", path)
+	outln(out, "     Generate with --prefix /api, or add the path there.")
 }
 
 // printAccess says who can use the new routes. Open routes are easy to try,
