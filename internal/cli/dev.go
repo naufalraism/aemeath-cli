@@ -42,11 +42,11 @@ type runner struct {
 }
 
 func (r *runner) build(ctx context.Context) error {
-	cmd := exec.CommandContext(ctx, "go", "build", "-o", r.bin, r.pkg)
+	cmd := command(ctx, "go", "build", "-o", r.bin, r.pkg)
 	cmd.Dir = r.dir
 	cmd.Stdout = r.stdout
 	cmd.Stderr = r.stderr
-	return cmd.Run()
+	return ended(cmd.Run())
 }
 
 func (r *runner) start(env []string) error {

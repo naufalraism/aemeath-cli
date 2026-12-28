@@ -9,6 +9,7 @@
 - **New projects start on framework v0.37.0** (was v0.36.0). It closes a hole that could give a role back that was just taken away. **Upgrade existing projects that use sessions.**
 - **`aemeath dev` no longer takes all the memory of the computer** when a type that contains itself, such as a comment with replies, gets another name. The summary of API changes compared the two for ever. With many types that refer to each other it took minutes; now it does not.
 - **`aemeath dev` says when the server ended by itself**, for example because its port is in use. "Server running" stayed the last word.
+- **`aemeath upgrade` and `aemeath doctor` keep to their time limits** when go or npm started another program that hangs, such as git asking for a password.
 - **`aemeath dev` cleans up when you close its terminal** (Linux, macOS). It left the built program in the temporary folder each time, and could leave the server running.
 - **`aemeath dev` and `aemeath ts` no longer wait for ever** when `main` starts another program before `app.Listen`, such as a CSS watcher. The server did not start, and nothing said why.
 - **`aemeath generate api --db`: an id that no database can hold gets `400`.** With PostgreSQL, `GET /tasks/18446744073709551615` answered `500`. For handlers you have already: change `ID uint` to `ID int64` in the two inputs with `path:"id"`.

@@ -171,12 +171,12 @@ func checkFrameworkVersion(info projectInfo) []finding {
 func checkTidy(ctx context.Context, dir string) finding {
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "go", "mod", "tidy", "-diff")
+	cmd := command(ctx, "go", "mod", "tidy", "-diff")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOPROXY=off", "GOFLAGS=-mod=mod")
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out
-	err := cmd.Run()
+	err := ended(cmd.Run())
 	switch {
 	case err == nil:
 		return finding{statusOK, "go.mod and go.sum are tidy", ""}
@@ -254,9 +254,9 @@ func checkGitignore(ctx context.Context, dir string) finding {
 		// git ignores only files it does not have yet.
 		return finding{statusFail, ".env is in git already: whoever can read the repository has its secrets", "git rm --cached .env, add a line .env to .gitignore if it has none, commit, and replace every password and key in it: the old ones stay in the history"}
 	}
-	cmd := exec.CommandContext(ctx, "git", "check-ignore", "-q", ".env")
+	cmd := command(ctx, "git", "check-ignore", "-q", ".env")
 	cmd.Dir = dir
-	err := cmd.Run()
+	err := ended(cmd.Run())
 	var exit *exec.ExitError
 	switch {
 	case err == nil:
@@ -280,10 +280,11 @@ func checkGitignore(ctx context.Context, dir string) finding {
 func gitTracks(ctx context.Context, dir, name string) (tracked bool, why string) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", "ls-files", "--", name)
+	cmd := command(ctx, "git", "ls-files", "--", name)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "LC_ALL=C") // its messages in English
 	out, err := cmd.Output()
+	err = ended(err)
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
 		msg := strings.TrimPrefix(firstLine(strings.TrimSpace(string(exit.Stderr))), "fatal: ")

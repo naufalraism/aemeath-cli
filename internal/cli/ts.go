@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -78,19 +77,12 @@ func generate(ctx context.Context, bin, dir string, o genOptions) (genResult, er
 		return genResult{}, err
 	}
 	docPath := filepath.Join(stage, "openapi.json")
-	cmd := exec.CommandContext(ctx, bin)
+	cmd := command(ctx, bin)
 	cmd.Dir = dir
 	cmd.Env = append(env, envTypeScriptOut+"="+stage, envOpenAPIOut+"="+docPath)
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out
-	// A program that main started (a CSS watcher, for example) keeps the output
-	// open after main has ended. Waiting for that never ended: the server did
-	// not start, and nothing was said.
-	cmd.WaitDelay = 500 * time.Millisecond
-	runErr := cmd.Run()
-	if errors.Is(runErr, exec.ErrWaitDelay) {
-		runErr = nil // main itself ended well
-	}
+	runErr := ended(cmd.Run())
 	if runErr != nil && ctx.Err() == context.DeadlineExceeded {
 		return genResult{}, fmt.Errorf("%w %v; does main do work before app.Listen that blocks?\n%s", errGenTimeout, o.timeout, tail(out.String()))
 	}
