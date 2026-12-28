@@ -1,0 +1,348 @@
+> aemeath new app --no-tidy
+✨ Project "app" created in app (template: api)
+👉 Next:
+     cd app
+     aemeath dev
+💡 All commands: aemeath help   (details: aemeath <command> --help)
+
+> aemeath new app --no-tidy
+Error: app already exists
+ERROR app already exists
+
+> aemeath new web -t fullstack --no-tidy
+✨ Project "web" created in web (template: fullstack)
+✨ handlers/task.go created
+✨ handlers/task_test.go created
+✨ models/task.go created
+✨ main.go: registered the database plugin
+✨ main.go: registered handlers.TaskHandler(app)
+⚠️  /api/tasks has no login check: anyone who can reach the server can read, change and delete its data.
+     Before the app is public, add aemeath.RequireAuth() to its routes, or generate with --auth.
+👉 Then generate them:
+     cd web
+     aemeath ts --out web/src/api
+👉 Next, in one terminal:
+     cd web
+     aemeath dev --ts-out web/src/api
+   and in a second one:
+     cd web/web
+     npm install
+     npm run dev      (then open http://localhost:5173)
+💡 All commands: aemeath help   (details: aemeath <command> --help)
+
+> aemeath new nope -t nope --no-tidy
+Error: unknown template "nope": choose one of api, db, fullstack
+ERROR unknown template "nope": choose one of api, db, fullstack
+
+app> aemeath generate api Note
+✨ handlers/note.go created
+✨ handlers/note_test.go created
+✨ main.go: registered handlers.NoteHandler(app)
+⚠️  /notes has no login check: anyone who can reach the server can read, change and delete its data.
+     Before the app is public, add aemeath.RequireAuth() to its routes, or generate with --auth.
+
+app> aemeath generate api Note
+Error: nothing was written because handlers/note.go, handlers/note_test.go already exist(s) (use --force to overwrite)
+ERROR nothing was written because handlers/note.go, handlers/note_test.go already exist(s) (use --force to overwrite)
+
+app> aemeath generate api Note --force
+✨ handlers/note.go created
+✨ handlers/note_test.go created
+ℹ️  main.go already registers handlers.NoteHandler(app)
+⚠️  /notes has no login check: anyone who can reach the server can read, change and delete its data.
+     Before the app is public, add aemeath.RequireAuth() to its routes, or generate with --auth.
+
+app> aemeath generate api ProductItem --prefix api/v1/ --auth --no-test
+✨ handlers/productitem.go created
+✨ main.go: registered handlers.ProductItemHandler(app)
+🔒 /api/v1/product-items answers 401 until a middleware calls c.MarkAuthenticated(): https://naufalraism.github.io/aemeath/guide/auth
+
+app> aemeath generate api Tag --no-wire
+✨ handlers/tag.go created
+✨ handlers/tag_test.go created
+👉 Register it in main.go:
+     import "app/handlers"
+     handlers.TagHandler(app)
+⚠️  /tags has no login check: anyone who can reach the server can read, change and delete its data.
+     Before the app is public, add aemeath.RequireAuth() to its routes, or generate with --auth.
+
+app> aemeath generate api Order --db --no-wire --database postgres
+✨ handlers/order.go created
+✨ handlers/order_test.go created
+✨ models/order.go created
+👉 Register it in main.go:
+     import "app/handlers"
+     // and the database plugin, before the handlers:
+     import "github.com/naufalraism/aemeath/db/postgres"
+     if database, err := postgres.Open(os.Getenv("DATABASE_URL")); err != nil { log.Fatal(err) } else if err := app.RegisterPlugin(database); err != nil { log.Fatal(err) }
+     handlers.OrderHandler(app)
+⚠️  /orders has no login check: anyone who can reach the server can read, change and delete its data.
+     Before the app is public, add aemeath.RequireAuth() to its routes, or generate with --auth.
+
+app> aemeath generate api Book --db
+✨ handlers/book.go created
+✨ handlers/book_test.go created
+✨ models/book.go created
+✨ main.go: registered the database plugin
+✨ main.go: registered handlers.BookHandler(app)
+⚠️  /books has no login check: anyone who can reach the server can read, change and delete its data.
+     Before the app is public, add aemeath.RequireAuth() to its routes, or generate with --auth.
+
+app> aemeath generate api Book --db --force
+✨ handlers/book.go created
+✨ handlers/book_test.go created
+ℹ️  models/book.go already exists, so it is used as it is (the handlers expect the fields ID and Name)
+ℹ️  main.go already registers the database plugin
+ℹ️  main.go already registers handlers.BookHandler(app)
+⚠️  /books has no login check: anyone who can reach the server can read, change and delete its data.
+     Before the app is public, add aemeath.RequireAuth() to its routes, or generate with --auth.
+
+app> aemeath generate api Shelf --db --database mysql
+Error: main.go opens sqlite, and an app has one database: leave out --database to use it, or change main.go to mysql first
+ERROR main.go opens sqlite, and an app has one database: leave out --database to use it, or change main.go to mysql first
+
+app> aemeath generate api Cat --database mysql
+Error: --database only applies together with --db
+ERROR --database only applies together with --db
+
+app> aemeath generate api Cat --db --database oracle
+Error: unknown database "oracle": choose one of sqlite, postgres, mysql
+ERROR unknown database "oracle": choose one of sqlite, postgres, mysql
+
+app> aemeath generate api Cat --prefix /a/../b
+Error: invalid --prefix "/a/../b": '.' and '..' are not allowed
+ERROR invalid --prefix "/a/../b": '.' and '..' are not allowed
+
+app> aemeath generate api Cat --prefix /./b
+Error: invalid --prefix "/./b": '.' and '..' are not allowed
+ERROR invalid --prefix "/./b": '.' and '..' are not allowed
+
+app> aemeath generate api Cat --prefix /a?b
+Error: invalid --prefix "/a?b": use path segments such as /api or /api/v1
+ERROR invalid --prefix "/a?b": use path segments such as /api or /api/v1
+
+app> aemeath generate api 9lives
+Error: invalid name "9lives": it must start with a letter
+ERROR invalid name "9lives": it must start with a letter
+
+app> aemeath generate api é
+Error: invalid name "é": use only letters, digits, '-' and '_'
+ERROR invalid name "é": use only letters, digits, '-' and '_'
+
+app> aemeath generate api --
+Error: accepts 1 arg(s), received 0
+Usage:
+  aemeath generate api [Name] [flags]
+
+Flags:
+      --auth              the routes need a login (aemeath.RequireAuth)
+      --database string   database to register with --db: sqlite, postgres, mysql (default: what main.go already uses, else sqlite)
+      --db                back the handlers with GORM instead of an in-memory store
+  -h, --help              help for api
+      --no-test           do not generate the test file
+      --no-wire           do not edit main.go
+      --prefix string     URL prefix of the routes, for example /api
+
+Global Flags:
+  -f, --force   overwrite files that already exist
+
+ERROR accepts 1 arg(s), received 0
+
+app> aemeath generate api -- -_-
+Error: invalid name "-_-": it must start with a letter
+ERROR invalid name "-_-": it must start with a letter
+
+app> aemeath generate api con
+Error: invalid name "con": Windows reserves con for a device, so the files could not be checked out there
+ERROR invalid name "con": Windows reserves con for a device, so the files could not be checked out there
+
+app> aemeath generate api aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --no-wire --no-test
+✨ handlers/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.go created
+👉 Register it in main.go:
+     import "app/handlers"
+     handlers.AaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaHandler(app)
+⚠️  /aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaas has no login check: anyone who can reach the server can read, change and delete its data.
+     Before the app is public, add aemeath.RequireAuth() to its routes, or generate with --auth.
+
+app> aemeath generate api aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+Error: name is too long (max 64 characters)
+ERROR name is too long (max 64 characters)
+
+app> aemeath generate api
+Error: accepts 1 arg(s), received 0
+Usage:
+  aemeath generate api [Name] [flags]
+
+Flags:
+      --auth              the routes need a login (aemeath.RequireAuth)
+      --database string   database to register with --db: sqlite, postgres, mysql (default: what main.go already uses, else sqlite)
+      --db                back the handlers with GORM instead of an in-memory store
+  -h, --help              help for api
+      --no-test           do not generate the test file
+      --no-wire           do not edit main.go
+      --prefix string     URL prefix of the routes, for example /api
+
+Global Flags:
+  -f, --force   overwrite files that already exist
+
+ERROR accepts 1 arg(s), received 0
+
+app> aemeath generate job SendMail
+✨ jobs/sendmail.go created
+✨ main.go: registered the job runner (aejobs.New)
+👉 Enqueue it from a handler: aejobs.From(c).Enqueue(&jobs.SendMailJob{})
+
+app> aemeath generate job SendMail
+Error: jobs/sendmail.go already exists (use --force to overwrite)
+ERROR jobs/sendmail.go already exists (use --force to overwrite)
+
+app> aemeath generate job Clean --no-wire
+✨ jobs/clean.go created
+👉 Register the job runner in main.go:
+     import aejobs "github.com/naufalraism/aemeath/jobs"
+     if err := app.RegisterPlugin(aejobs.New(aejobs.WithWorkers(4))); err != nil { log.Fatal(err) }
+👉 Enqueue it from a handler: aejobs.From(c).Enqueue(&jobs.CleanJob{})
+
+app> aemeath generate job Clean2
+✨ jobs/clean2.go created
+ℹ️  main.go already registers the job runner (aejobs.New)
+👉 Enqueue it from a handler: aejobs.From(c).Enqueue(&jobs.Clean2Job{})
+
+app> aemeath generate job 9
+Error: invalid name "9": it must start with a letter
+ERROR invalid name "9": it must start with a letter
+
+app> aemeath generate model Shelf --force
+✨ models/shelf.go created
+👉 Run 'go mod tidy' to add gorm.io/gorm. aemeath generate api Shelf --db uses this model.
+
+app> aemeath generate model Car
+✨ models/car.go created
+👉 Run 'go mod tidy' to add gorm.io/gorm. aemeath generate api Car --db uses this model.
+
+app> aemeath generate model Car
+Error: models/car.go already exists (use --force to overwrite)
+ERROR models/car.go already exists (use --force to overwrite)
+
+app> aemeath generate model 9
+Error: invalid name "9": it must start with a letter
+ERROR invalid name "9": it must start with a letter
+
+app> aemeath generate middleware Audit
+✨ middleware/audit.go created
+👉 Use it in main.go (the order of middlewares matters, so this is not done for you):
+     import "app/middleware"
+     app.Use(middleware.AuditMiddleware())
+
+app> aemeath generate middleware Audit
+Error: middleware/audit.go already exists (use --force to overwrite)
+ERROR middleware/audit.go already exists (use --force to overwrite)
+
+app> aemeath generate middleware 9
+Error: invalid name "9": it must start with a letter
+ERROR invalid name "9": it must start with a letter
+
+app> aemeath generate test Tag --force
+✨ handlers/tag_test.go created
+👉 It needs handlers/tag.go (aemeath generate api Tag). Run: go test ./...
+
+app> aemeath generate test Tag
+Error: handlers/tag_test.go already exists (use --force to overwrite)
+ERROR handlers/tag_test.go already exists (use --force to overwrite)
+
+app> aemeath generate test Zoo --auth --prefix /api
+✨ handlers/zoo_test.go created
+👉 It needs handlers/zoo.go (aemeath generate api Zoo). Run: go test ./...
+
+app> aemeath generate test 9
+Error: invalid name "9": it must start with a letter
+ERROR invalid name "9": it must start with a letter
+
+app> aemeath generate test Zoo2 --prefix /../x
+Error: invalid --prefix "/../x": '.' and '..' are not allowed
+ERROR invalid --prefix "/../x": '.' and '..' are not allowed
+
+app> aemeath generate docker
+✨ Dockerfile created
+✨ docker-compose.yml created
+✨ .dockerignore created
+👉 Run: docker compose up --build
+
+app> aemeath generate docker
+Error: nothing was written because Dockerfile already exists (use --force to overwrite)
+ERROR nothing was written because Dockerfile already exists (use --force to overwrite)
+
+web> aemeath generate api Photo
+✨ handlers/photo.go created
+✨ handlers/photo_test.go created
+✨ main.go: registered handlers.PhotoHandler(app)
+⚠️  /photos has no login check: anyone who can reach the server can read, change and delete its data.
+     Before the app is public, add aemeath.RequireAuth() to its routes, or generate with --auth.
+⚠️  The React app cannot reach /photos while developing: web/vite.config.ts forwards only other paths to Go.
+     Generate with --prefix /api, or add the path there.
+
+web> aemeath generate api Asset
+Error: the routes of Asset would be at /assets, where the built React app has its scripts, and its pages would stay empty; give them a prefix: --prefix /api
+ERROR the routes of Asset would be at /assets, where the built React app has its scripts, and its pages would stay empty; give them a prefix: --prefix /api
+
+web> aemeath generate api Photo2 --prefix /api
+✨ handlers/photo2.go created
+✨ handlers/photo2_test.go created
+✨ main.go: registered handlers.Photo2Handler(app)
+⚠️  /api/photo2s has no login check: anyone who can reach the server can read, change and delete its data.
+     Before the app is public, add aemeath.RequireAuth() to its routes, or generate with --auth.
+
+web> aemeath generate docker
+✨ Dockerfile created
+✨ docker-compose.yml created
+✨ .dockerignore created
+👉 Run: docker compose up --build
+
+empty> aemeath generate api Note
+Error: go.mod not found: run this command from the root of your project
+ERROR go.mod not found: run this command from the root of your project
+
+empty> aemeath generate job Mail
+Error: go.mod not found: run this command from the root of your project
+ERROR go.mod not found: run this command from the root of your project
+
+empty> aemeath generate model Car
+Error: go.mod not found: run this command from the root of your project
+ERROR go.mod not found: run this command from the root of your project
+
+empty> aemeath generate middleware Audit
+Error: go.mod not found: run this command from the root of your project
+ERROR go.mod not found: run this command from the root of your project
+
+empty> aemeath generate test Note
+Error: go.mod not found: run this command from the root of your project
+ERROR go.mod not found: run this command from the root of your project
+
+empty> aemeath generate docker
+Error: go.mod not found: run this command from the root of your project
+ERROR go.mod not found: run this command from the root of your project
+
+empty> aemeath upgrade
+Error: no go.mod here: run aemeath upgrade in the project folder
+ERROR no go.mod here: run aemeath upgrade in the project folder
+
+broken> aemeath generate api Note
+✨ handlers/note.go created
+✨ handlers/note_test.go created
+⚠️  I left main.go alone (main.go does not parse yet). Add this yourself:
+     import "x/handlers"
+     handlers.NoteHandler(app)
+⚠️  /notes has no login check: anyone who can reach the server can read, change and delete its data.
+     Before the app is public, add aemeath.RequireAuth() to its routes, or generate with --auth.
+
+broken> aemeath generate job Mail
+✨ jobs/mail.go created
+⚠️  I left main.go alone (main.go does not parse yet). Add this yourself:
+     import aejobs "github.com/naufalraism/aemeath/jobs"
+     if err := app.RegisterPlugin(aejobs.New(aejobs.WithWorkers(4))); err != nil { log.Fatal(err) }
+👉 Enqueue it from a handler: aejobs.From(c).Enqueue(&jobs.MailJob{})
+
+broken> aemeath generate model Car
+✨ models/car.go created
+👉 Run 'go mod tidy' to add gorm.io/gorm. aemeath generate api Car --db uses this model.
+
