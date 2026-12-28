@@ -93,23 +93,23 @@ type obj = map[string]any
 type doc struct{ root obj }
 
 // resolve follows a $ref into components/schemas.
-func (d *doc) resolve(s obj) (obj, string) {
+func (d *doc) resolve(s obj) obj {
 	ref, _ := s["$ref"].(string)
 	if ref == "" {
-		return s, ""
+		return s
 	}
 	name := strings.TrimPrefix(ref, "#/components/schemas/")
 	comps, _ := d.root["components"].(obj)
 	schemas, _ := comps["schemas"].(obj)
 	t, _ := schemas[name].(obj)
-	return t, name
+	return t
 }
 
 // normalize unwraps what Aemeath puts around a schema: allOf with one
 // member (a $ref with a description or nullable beside it), anyOf of a $ref
 // and null (what it writes since v0.30.0 for one that may be null) and $ref. It
 // returns the schema and whether it may be null.
-func (d *doc) normalize(s obj, seen map[string]bool) (obj, bool, string) {
+func (d *doc) normalize(s obj) (obj, bool) {
 	nullable, _ := s["nullable"].(bool)
 	for {
 		if all, ok := s["allOf"].([]any); ok && len(all) == 1 {
@@ -127,19 +127,11 @@ func (d *doc) normalize(s obj, seen map[string]bool) (obj, bool, string) {
 		}
 		break
 	}
-	r, name := d.resolve(s)
-	if name != "" {
-		if seen[name] {
-			return r, nullable, name
-		}
-		if n, _ := r["nullable"].(bool); n {
-			nullable = true
-		}
-	}
+	r := d.resolve(s)
 	if n, _ := r["nullable"].(bool); n {
 		nullable = true
 	}
-	return r, nullable, name
+	return r, nullable
 }
 
 type differ struct {
@@ -256,7 +248,7 @@ func (d *differ) parameters(ep string, a, b obj) {
 		}
 		sa, _ := p["schema"].(obj)
 		sb, _ := q["schema"].(obj)
-		d.schema(ep, paramLoc(k), sa, sb, request, map[string]bool{})
+		d.schema(ep, paramLoc(k), sa, sb, request, visits{})
 	}
 }
 
@@ -314,7 +306,7 @@ func (d *differ) body(ep string, a, b obj) {
 	if !ra && rb {
 		d.add(Breaking, ep, "the request body is now required")
 	}
-	d.schema(ep, loc{kind: "request body"}, sa, sb, request, map[string]bool{})
+	d.schema(ep, loc{kind: "request body"}, sa, sb, request, visits{})
 }
 
 // success returns the first 2xx response code with its JSON schema (nil
@@ -349,7 +341,7 @@ func (d *differ) responses(ep string, a, b obj) {
 	case sa == nil && sb != nil:
 		d.add(Info, ep, "the response now has a body")
 	case sa != nil:
-		d.schema(ep, loc{kind: "response"}, sa, sb, response, map[string]bool{})
+		d.schema(ep, loc{kind: "response"}, sa, sb, response, visits{})
 	}
 }
 
@@ -410,16 +402,9 @@ func typeOf(s obj) string {
 
 // schema compares one value (a field, a parameter, a body) seen from
 // either side.
-func (d *differ) schema(ep string, where loc, a, b obj, dir direction, seen map[string]bool) {
-	a, na, nameA := d.a.normalize(a, seen)
-	b, nb, nameB := d.b.normalize(b, seen)
-	if nameA != "" && nameA == nameB {
-		if seen[nameA] {
-			return // a recursive type, already being compared
-		}
-		seen = copySeen(seen)
-		seen[nameA] = true
-	}
+func (d *differ) schema(ep string, where loc, a, b obj, dir direction, seen visits) {
+	a, na := d.a.normalize(a)
+	b, nb := d.b.normalize(b)
 	if a == nil || b == nil {
 		return
 	}
@@ -442,23 +427,37 @@ func (d *differ) schema(ep string, where loc, a, b obj, dir direction, seen map[
 	if dir == request {
 		d.constraints(ep, where, a, b)
 	}
-	switch strings.SplitN(ta, " ", 2)[0] {
-	case "object":
+	kind, _, _ := strings.Cut(ta, " ")
+	if kind != "object" && kind != "array" {
+		return
+	}
+	both := pair{reflect.ValueOf(a).Pointer(), reflect.ValueOf(b).Pointer()}
+	if seen[both] < 0 || seen[both] == maxPlaces {
+		return
+	}
+	places := seen[both] + 1
+	seen[both] = -1
+	if kind == "object" {
 		d.object(ep, where, a, b, dir, seen)
-	case "array":
+	} else {
 		ia, _ := a["items"].(obj)
 		ib, _ := b["items"].(obj)
 		d.schema(ep, where.suffix("[]"), ia, ib, dir, seen)
 	}
+	seen[both] = places
 }
 
-func copySeen(m map[string]bool) map[string]bool {
-	c := make(map[string]bool, len(m)+1)
-	for k, v := range m {
-		c[k] = v
-	}
-	return c
-}
+// visits says how often two objects or lists were compared below one body or
+// parameter: a type can contain itself, and types that refer to each other
+// are reached along very many paths. It is -1 while they are being compared.
+// They themselves are the key, not their names: a type that was renamed
+// has two.
+type visits map[pair]int
+
+type pair struct{ a, b uintptr }
+
+// maxPlaces is in how many places of one body the same change is reported.
+const maxPlaces = 10
 
 func describe(t string) string {
 	if t == "" {
@@ -478,7 +477,7 @@ func required(s obj) map[string]bool {
 	return out
 }
 
-func (d *differ) object(ep string, where loc, a, b obj, dir direction, seen map[string]bool) {
+func (d *differ) object(ep string, where loc, a, b obj, dir direction, seen visits) {
 	pa, _ := a["properties"].(obj)
 	pb, _ := b["properties"].(obj)
 	ra, rb := required(a), required(b)
