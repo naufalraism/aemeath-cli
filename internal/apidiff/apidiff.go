@@ -218,9 +218,9 @@ func params(op obj) map[string]obj {
 
 func (d *differ) parameters(ep string, a, b obj) {
 	pa, pb := params(a), params(b)
-	for k, p := range pa {
+	for _, k := range sortedKeys(pa) {
 		if _, ok := pb[k]; !ok {
-			in, _ := p["in"].(string)
+			in, _ := pa[k]["in"].(string)
 			if in == "path" {
 				continue // the path itself changed, which is a removed endpoint
 			}

@@ -1,0 +1,57 @@
+📋 API changes since the last build:
+   🔓 POST /login: no longer requires login (RequireAuth was removed)
+   ❌ GET /a: response field "any": the type changed from string to any
+   ❌ GET /a: response field "map{}": the type changed from string to integer
+   ❌ GET /a: response field "nref.v": the type changed from integer to string
+   ❌ GET /a: response field "ref.v": the type changed from integer to string
+   ❌ GET /a: response field "size": the type changed from integer to number
+   ❌ GET /a: response field "untyped.x": the type changed from integer to string
+   ❌ GET /a: response field "when": the type changed from string (date) to string
+   ❌ POST /a: request field "big": maximum 2e+15 → 1e+15
+   ❌ POST /a: request field "dec": minimum -0.25 → 0.5
+   ❌ POST /a: request field "e": no longer accepts "c"
+   ❌ POST /a: request field "e2": now only accepts "a"
+   ❌ POST /a: request field "file": accepted file types changed to [png]
+   ❌ POST /a: request field "items": new min items 1
+   ❌ POST /a: request field "len": max length 6 → 5
+   ❌ POST /a: request field "min": minimum 0 → 1
+   ❌ POST /a: request field "n": the type changed from number to integer
+   ❌ POST /a: request field "nn": null is no longer accepted
+   ❌ POST /a: request field "p": the pattern changed to ^a
+   ❌ POST /a: request field "p2": the pattern changed to ^a
+   ❌ POST /a: request field "r" is now required
+   ❌ PUT /a: the request body is now application/json instead of text/csv
+   ❌ PUT /a: the response no longer has a body
+   ❌ PATCH /a: new required path parameter "pp": requests without it get 422
+   ❌ PATCH /a: query parameter "lim": the type changed from string to integer
+   ❌ PATCH /a: query parameter "was" is now required
+   ❌ GET /login: now requires login: callers without a token get 401
+   ❌ GET /new: removed
+   ❌ POST /new: removed
+   ⚠️  GET /a: response field "new" removed (it was optional)
+   ⚠️  GET /a: response field "fixed": may now hold any value, not only "y"
+   ⚠️  GET /a: response field "kind": may now also be "b"
+   ⚠️  POST /a: request field "newopt" removed: the server now ignores it
+   ⚠️  POST /a: request field "newreq" removed: the server now ignores it
+   ⚠️  PATCH /a: header parameter "opt" removed: the server now ignores it
+   ⚠️  PATCH /a: query parameter "add" removed: the server now ignores it
+   ⚠️  PATCH /login: no longer reads the request body: the server now ignores it
+   ⚠️  DELETE /login: no longer reads the request body: the server now ignores it
+   ➕ GET /a: new response field "gone"
+   ➕ GET /a: response field "kind": no longer returns "c"
+   ➕ GET /a: new response field "opt"
+   ➕ POST /a: request field "e": now also accepts "a"
+   ➕ POST /a: request field "e3": any value is now accepted, not only "z"
+   ➕ POST /a: new optional request field "gone"
+   ➕ POST /a: request field "items": no max items any more (was 4)
+   ➕ POST /a: request field "items[].q": no max length any more (was 3)
+   ➕ POST /a: request field "len": min length 3 → 2
+   ➕ POST /a: request field "min": maximum 9 → 10
+   ➕ POST /a: request field "o" is now optional
+   ➕ PATCH /a: query parameter "lim" is now optional
+   ➕ PATCH /a: new optional query parameter "old"
+   ➕ PATCH /a: answers 201 instead of 204
+   ➕ DELETE /a: new endpoint
+   ➕ PUT /login: now accepts a request body (a/b)
+   ➕ GET /z: new endpoint
+   (1 security, 28 breaking, 9 to check, 17 new or relaxed)

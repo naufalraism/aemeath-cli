@@ -8,6 +8,7 @@
 
 - **New projects start on framework v0.37.0** (was v0.36.0). It closes a hole that could give a role back that was just taken away. **Upgrade existing projects that use sessions.**
 - **`aemeath dev` no longer takes all the memory of the computer** when a type that contains itself, such as a comment with replies, gets another name. The summary of API changes compared the two for ever. With many types that refer to each other it took minutes; now it does not.
+- **The summary of API changes lists removed parameters in a fixed order**, not another one each time.
 - **`aemeath dev` says when the server ended by itself**, for example because its port is in use. "Server running" stayed the last word.
 - **`aemeath upgrade` and `aemeath doctor` keep to their time limits** when go or npm started another program that hangs, such as git asking for a password.
 - **`aemeath dev` cleans up when you close its terminal** (Linux, macOS). It left the built program in the temporary folder each time, and could leave the server running.
