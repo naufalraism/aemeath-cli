@@ -331,6 +331,15 @@ func runDev(ctx context.Context, opts devOptions) error {
 				schedule()
 			}
 
+		case <-r.done: // nil, so never ready, when no server runs
+			if ctx.Err() != nil {
+				continue // Ctrl+C in a terminal reaches the server too
+			}
+			// Said here, under what the server wrote: "Server running" is
+			// printed before a server that cannot start has ended.
+			say("❌ The server ended by itself (%v): see what it wrote above. It starts again when you save a file.", r.cmd.ProcessState)
+			r.cmd, r.done = nil, nil
+
 		case <-trigger:
 			rebuild()
 
