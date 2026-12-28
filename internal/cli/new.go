@@ -1,18 +1,15 @@
 package cli
 
 import (
-	"context"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
-	"os/signal"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"sort"
 	"strings"
-	"syscall"
 
 	"github.com/spf13/cobra"
 )
@@ -268,7 +265,7 @@ func runNew(cmd *cobra.Command, target, module, replace, template, database stri
 		generated := false
 		if tidied {
 			outln(out, "📝 Generating the TypeScript client, Zod schemas and hooks ...")
-			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+			ctx, stop := untilStopped()
 			err := buildAndGenerate(ctx, target, ".", apiDir, io.Discard, cmd.ErrOrStderr())
 			stop()
 			if err != nil {

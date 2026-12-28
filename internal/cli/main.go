@@ -2,12 +2,8 @@
 package cli
 
 import (
-	"context"
-	"os"
-	"os/signal"
 	"runtime/debug"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -63,7 +59,7 @@ watches the directory does not reload for nothing.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cmd.SilenceUsage = true
-			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+			ctx, stop := untilStopped()
 			defer stop()
 			o := genOptions{outDir: out, noZod: noZod}
 			if _, err := buildAndRun(ctx, ".", pkg, o, cmd.OutOrStdout(), cmd.ErrOrStderr()); err != nil {
@@ -95,7 +91,7 @@ func newDevCmd() *cobra.Command {
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cmd.SilenceUsage = true
-			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+			ctx, stop := untilStopped()
 			defer stop()
 			return runDev(ctx, devOptions{
 				dir:      ".",

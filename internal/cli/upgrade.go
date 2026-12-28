@@ -9,11 +9,9 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"os/signal"
 	"path/filepath"
 	"regexp"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -185,7 +183,7 @@ To upgrade the CLI itself:
 			if apply && check {
 				return errors.New("--check only shows; --apply upgrades: use one of them")
 			}
-			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+			ctx, stop := untilStopped()
 			defer stop()
 			return runUpgrade(ctx, ".", apply, to, cmd.OutOrStdout())
 		},
