@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -317,6 +318,9 @@ func checkPort(dir string, env map[string]string) finding {
 		if m := defaultPortRe.FindSubmatch(src); m != nil {
 			port = string(m[1])
 		}
+	}
+	if n, err := strconv.ParseUint(port, 10, 16); err != nil || n == 0 {
+		return finding{statusWarn, "PORT is " + strconv.Quote(port) + ", which is not a port number", "set PORT to a number from 1 to 65535, such as 3000"}
 	}
 	l, err := net.Listen("tcp", ":"+port)
 	if err != nil {
