@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## [0.20.0] - 2026-12-28
+
+`aemeath new` writes framework **v0.37.0**; `aemeath generate` still needs **v0.19.0** or later. **Upgrade if you use `aemeath dev`.**
+
+- **New projects start on framework v0.37.0** (was v0.36.0). It closes a hole that could give a role back that was just taken away. **Upgrade existing projects that use sessions.**
+- **`aemeath dev` no longer takes all the memory of the computer** when a type that contains itself, such as a comment with replies, gets another name. The summary of API changes compared the two for ever. With many types that refer to each other it took minutes; now it does not.
+- **`aemeath dev` says when the server ended by itself**, for example because its port is in use. "Server running" stayed the last word.
+- **`aemeath generate api --db`: an id that no database can hold gets `400`.** With PostgreSQL, `GET /tasks/18446744073709551615` answered `500`. For handlers you have already: change `ID uint` to `ID int64` in the two inputs with `path:"id"`.
+- **`aemeath generate` leaves `main.go` alone when what it adds would not compile**: a package imported under another name, a name used for something else, or `// aemeath:handlers` above the line that creates the app. It prints the lines to add instead.
+- **`aemeath generate` refuses names that Windows keeps for devices** (`Aux`, `Con`, `Com1`): the files could not be checked out there.
+- **`aemeath doctor` says that `PORT=abc` is not a port number**, not that the port is in use.
+
 ## [0.19.0] - 2026-12-27
 
 `aemeath new` writes framework **v0.36.0**; `aemeath generate` still needs **v0.19.0** or later.
