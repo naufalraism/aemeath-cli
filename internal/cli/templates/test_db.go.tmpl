@@ -187,6 +187,9 @@ func Test{{.Pascal}}RejectsInvalidInput(t *testing.T) {
 	if rec := send{{.Pascal}}(h, "GET", "{{.Prefix}}/{{.Route}}/abc", ""); rec.Code != http.StatusBadRequest {
 		t.Fatalf("non-numeric id: status = %d, want 400", rec.Code)
 	}
+	if rec := send{{.Pascal}}(h, "GET", "{{.Prefix}}/{{.Route}}/18446744073709551615", ""); rec.Code != http.StatusBadRequest {
+		t.Fatalf("an id no database can hold: status = %d, want 400", rec.Code)
+	}
 	if rec := send{{.Pascal}}(h, "GET", "{{.Prefix}}/{{.Route}}/2147483647", ""); rec.Code != http.StatusNotFound {
 		t.Fatalf("unknown id: status = %d, want 404", rec.Code)
 	}
