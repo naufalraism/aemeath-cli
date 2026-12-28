@@ -57,6 +57,12 @@ type resourceOpts struct {
 	Auth     bool // the routes answer 401 without a login
 }
 
+// servesDocs reports whether main.go puts the API docs at /docs.
+func servesDocs(root string) bool {
+	src, err := os.ReadFile(filepath.Join(root, "main.go"))
+	return err == nil && strings.Contains(string(withoutComments(src)), ".EnableDocs(")
+}
+
 type plannedFile struct {
 	tmpl         string
 	dest         string
@@ -87,6 +93,9 @@ func generateResource(out io.Writer, o resourceOpts) error {
 	prefix, err := normalizePrefix(o.Prefix)
 	if err != nil {
 		return err
+	}
+	if prefix+"/"+names.Route == "/docs" && servesDocs(o.Root) {
+		return fmt.Errorf("the routes of %s would be at /docs, where main.go has the API docs, and the server could not start; give them a prefix: --prefix /api", names.Pascal)
 	}
 	data := genData{Names: names, Module: module, Prefix: prefix, DB: o.DB, Auth: o.Auth}
 	if o.DB {
