@@ -149,7 +149,7 @@ func generateResource(out io.Writer, o resourceOpts) error {
 	}
 
 	if o.NoWire {
-		printManualHandlerWiring(out, module, names, o.DB)
+		printManualHandlerWiring(out, module, names, data.Database)
 		printAccess(out, prefix+"/"+names.Route, o.Auth)
 		printNotForwarded(out, o.Root, prefix+"/"+names.Route)
 		return nil
@@ -205,12 +205,12 @@ func printAccess(out io.Writer, path string, auth bool) {
 	outln(out, "     Before the app is public, add aemeath.RequireAuth() to its routes, or generate with --auth.")
 }
 
-func printManualHandlerWiring(out io.Writer, module string, n Names, db bool) {
+func printManualHandlerWiring(out io.Writer, module string, n Names, database string) {
 	outln(out, "👉 Register it in main.go:")
 	outf(out, "     import %q\n", module+"/handlers")
-	if db {
+	if database != "" {
 		outln(out, "     // and the database plugin, before the handlers:")
-		outln(out, `     //   database, err := sqlite.Open(cmp.Or(os.Getenv("DATABASE_PATH"), "app.db")) ... app.RegisterPlugin(database)`)
+		outf(out, "     import %q\n     %s\n", dbImportPath(database), dbManualLine(database))
 	}
 	outf(out, "     handlers.%sHandler(app)\n", n.Pascal)
 }

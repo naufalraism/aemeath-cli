@@ -14,6 +14,7 @@
 - **`aemeath dev` and `aemeath ts` no longer wait for ever** when `main` starts another program before `app.Listen`, such as a CSS watcher. The server did not start, and nothing said why.
 - **`aemeath generate api --db`: an id that no database can hold gets `400`.** With PostgreSQL, `GET /tasks/18446744073709551615` answered `500`. For handlers you have already: change `ID uint` to `ID int64` in the two inputs with `path:"id"`.
 - **`aemeath generate` leaves `main.go` alone when what it adds would not compile**: a package imported under another name, a name used for something else, or `// aemeath:handlers` above the line that creates the app. It prints the lines to add instead.
+- **`aemeath generate api --db --no-wire` prints the lines for the database you asked for**, not always those of SQLite.
 - **`aemeath generate api Doc` asks for a `--prefix`** when `main.go` has the API docs at `/docs`: with both on one path the server could not start.
 - **`aemeath generate api` in a `fullstack` project says when the React app cannot reach the routes.** The project's README told to generate them without `--prefix /api`; in development every call then failed with "Invalid JSON response". The README has the prefix now, and a resource `Asset` without one is refused: its routes took the place of the built app's scripts, and the page stayed empty.
 - **`aemeath generate` refuses names that Windows keeps for devices** (`Aux`, `Con`, `Com1`): the files could not be checked out there.
