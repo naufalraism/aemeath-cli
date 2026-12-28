@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -83,11 +84,8 @@ func generateResource(out io.Writer, o resourceOpts) error {
 	if err != nil {
 		return err
 	}
-	module := modulePath(o.Root)
-	if module == "" {
-		return fmt.Errorf("go.mod not found: run this command from the root of your project")
-	}
-	if err := checkFramework(o.Root); err != nil {
+	module, err := projectModule(o.Root)
+	if err != nil {
 		return err
 	}
 	prefix, err := normalizePrefix(o.Prefix)
@@ -105,6 +103,8 @@ func generateResource(out io.Writer, o resourceOpts) error {
 		data.Database = o.Database
 		if data.Database == "" {
 			data.Database = detectDatabase(o.Root)
+		} else if has := openedDatabases(o.Root); len(has) > 0 && !slices.Contains(has, data.Database) && !o.NoWire {
+			return fmt.Errorf("main.go opens %s, and an app has one database: leave out --database to use it, or change main.go to %s first", has[0], data.Database)
 		}
 	}
 
@@ -249,10 +249,10 @@ func generateJob(out io.Writer, root, rawName string, force, noWire bool) error 
 	if err != nil {
 		return err
 	}
-	if err := checkFramework(root); err != nil {
+	module, err := projectModule(root)
+	if err != nil {
 		return err
 	}
-	module := modulePath(root)
 	dest := filepath.Join("jobs", names.File+".go")
 	if err := renderTo("job.go.tmpl", filepath.Join(root, dest), genData{Names: names, Module: module}, force); err != nil {
 		return err
@@ -369,12 +369,21 @@ middleware of yours has checked the login and called c.MarkAuthenticated().`,
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cmd.SilenceUsage = true
+			if _, err := projectModule("."); err != nil {
+				return err
+			}
 			data := projectData{GoVersion: goVersion(), Web: fileExists(filepath.Join("web", "package.json")), Database: projectDatabase(".")}
-			for _, f := range []struct{ tmpl, dest string }{
+			plan := []struct{ tmpl, dest string }{
 				{"Dockerfile.tmpl", "Dockerfile"},
 				{"docker-compose.yml.tmpl", "docker-compose.yml"},
 				{"dockerignore.tmpl", ".dockerignore"},
-			} {
+			}
+			for _, f := range plan {
+				if !force && fileExists(f.dest) {
+					return fmt.Errorf("nothing was written because %s already exists (use --force to overwrite)", f.dest)
+				}
+			}
+			for _, f := range plan {
 				if err := renderTo(f.tmpl, f.dest, data, force); err != nil {
 					return err
 				}
@@ -392,11 +401,8 @@ func generateTestOnly(out io.Writer, root, rawName, rawPrefix string, db, auth, 
 	if err != nil {
 		return err
 	}
-	module := modulePath(root)
-	if module == "" {
-		return fmt.Errorf("go.mod not found: run this command from the root of your project")
-	}
-	if err := checkFramework(root); err != nil {
+	module, err := projectModule(root)
+	if err != nil {
 		return err
 	}
 	prefix, err := normalizePrefix(rawPrefix)
@@ -421,10 +427,10 @@ func generateSimple(out io.Writer, root string, s simpleGen, rawName string, for
 	if err != nil {
 		return err
 	}
-	if err := checkFramework(root); err != nil {
+	module, err := projectModule(root)
+	if err != nil {
 		return err
 	}
-	module := modulePath(root)
 	dest := filepath.Join(s.dir, names.File+s.suffix)
 	if err := renderTo(s.tmpl, filepath.Join(root, dest), genData{Names: names, Module: module}, force); err != nil {
 		return err
@@ -435,16 +441,19 @@ func generateSimple(out io.Writer, root string, s simpleGen, rawName string, for
 		outln(out, "👉 Run 'go mod tidy' to add gorm.io/gorm. aemeath generate api "+names.Pascal+" --db uses this model.")
 	case "middleware":
 		outln(out, "👉 Use it in main.go (the order of middlewares matters, so this is not done for you):")
-		outf(out, "     import %q\n     app.Use(middleware.%sMiddleware())\n", moduleOr(module)+"/middleware", names.Pascal)
+		outf(out, "     import %q\n     app.Use(middleware.%sMiddleware())\n", module+"/middleware", names.Pascal)
 	}
 	return nil
 }
 
-func moduleOr(module string) string {
+// projectModule returns the module path of the project in root. Every generator
+// asks for it first: in another folder its files would be of no use.
+func projectModule(root string) (string, error) {
+	module := modulePath(root)
 	if module == "" {
-		return "<your-module>"
+		return "", fmt.Errorf("go.mod not found: run this command from the root of your project")
 	}
-	return module
+	return module, checkFramework(root)
 }
 
 func dbImportPath(kind string) string {
