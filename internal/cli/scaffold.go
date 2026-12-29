@@ -49,23 +49,52 @@ func writeFile(path string, content []byte, force bool) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	flags := os.O_WRONLY | os.O_CREATE | os.O_EXCL
 	if force {
-		flags = os.O_WRONLY | os.O_CREATE | os.O_TRUNC
+		return atomicWrite(path, content) // the old file stays when the new one cannot be written
 	}
-	f, err := os.OpenFile(path, flags, 0o644)
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
 		if os.IsExist(err) {
 			return fmt.Errorf("%s already exists (use --force to overwrite)", path)
 		}
 		return err
 	}
-	if _, err := f.Write(content); err != nil {
-		_ = f.Close()
-		return err
+	_, err = writeTo(f, content)
+	if cerr := f.Close(); err == nil {
+		err = cerr
 	}
-	return f.Close()
+	if err != nil {
+		_ = os.Remove(path) // half a file would refuse the next try
+	}
+	return err
 }
+
+type newFile struct {
+	path    string
+	content []byte
+}
+
+// writeFiles writes all files, or leaves none of the new ones behind: the next
+// try would be refused because of them.
+func writeFiles(files []newFile, force bool) error {
+	var created []string
+	for _, f := range files {
+		isNew := !fileExists(f.path)
+		if err := writeFile(f.path, f.content, force); err != nil {
+			for _, path := range created {
+				_ = os.Remove(path)
+			}
+			return err
+		}
+		if isNew {
+			created = append(created, f.path)
+		}
+	}
+	return nil
+}
+
+// writeTo is (*os.File).Write (a variable so a test can fill the disk).
+var writeTo = (*os.File).Write
 
 // renderTo renders a template and writes it to dest.
 func renderTo(tmplName, dest string, data any, force bool) error {

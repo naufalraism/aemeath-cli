@@ -133,7 +133,7 @@ func copyChanged(src, dst string, names []string) error {
 		if old, err := os.ReadFile(filepath.Join(dst, name)); err == nil && bytes.Equal(old, b) {
 			continue
 		}
-		if err := os.WriteFile(filepath.Join(dst, name), b, 0o644); err != nil {
+		if err := atomicWrite(filepath.Join(dst, name), b); err != nil {
 			return err
 		}
 	}

@@ -223,10 +223,13 @@ func runNew(cmd *cobra.Command, target, module, replace, template, database stri
 	if !tpl.Web {
 		files = append(files, struct{ tmpl, dest string }{"main_test.go.tmpl", "main_test.go"})
 	}
+	var write []newFile
 	for _, f := range files {
-		if err := renderTo(f.tmpl, filepath.Join(target, f.dest), data, false); err != nil {
+		content, err := render(f.tmpl, data)
+		if err != nil {
 			return err
 		}
+		write = append(write, newFile{filepath.Join(target, f.dest), content})
 	}
 	if tpl.Web {
 		for _, f := range webFiles {
@@ -234,10 +237,12 @@ func runNew(cmd *cobra.Command, target, module, replace, template, database stri
 			if err != nil {
 				return err
 			}
-			if err := writeFile(filepath.Join(target, f.dest), content, false); err != nil {
-				return err
-			}
+			write = append(write, newFile{filepath.Join(target, f.dest), content})
 		}
+	}
+	if err := writeFiles(write, false); err != nil {
+		_ = os.RemoveAll(target) // there was no such folder before
+		return err
 	}
 	outf(out, "✨ Project %q created in %s (template: %s)\n", base, target, template)
 

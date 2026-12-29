@@ -25,6 +25,7 @@
 - **`aemeath doctor` says that `PORT=abc` is not a port number**, not that the port is in use.
 - **`aemeath dev` skips a folder it may not read**, such as the data of a database in Docker (`./pgdata`). It ended with `watching .: permission denied`.
 - **`aemeath dev` builds again when more files changed than the system could report**, as when git switches branches. It printed `Watcher error` and went on with the old code.
+- **A full disk leaves nothing half done.** `aemeath new` and `aemeath generate` left an empty or half a project behind, and the same command was then refused because files "already exist"; `--force` had emptied the old file before it wrote the new one.
 
 ## [0.19.0] - 2026-12-27
 

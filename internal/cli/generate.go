@@ -136,16 +136,21 @@ func generateResource(out io.Writer, o resourceOpts) error {
 		return fmt.Errorf("nothing was written because %s already exist(s) (use --force to overwrite)", strings.Join(taken, ", "))
 	}
 
+	files := make([]newFile, 0, len(plan))
 	for _, f := range plan {
-		path := filepath.Join(o.Root, f.dest)
-		if f.skipIfExists && fileExists(path) {
+		if path := filepath.Join(o.Root, f.dest); !f.skipIfExists || !fileExists(path) {
+			files = append(files, newFile{path, f.content})
+		}
+	}
+	if err := writeFiles(files, o.Force); err != nil {
+		return err
+	}
+	for i, f := range plan {
+		if i < len(files) { // only the last one, the model, is ever left out
+			outf(out, "✨ %s created\n", f.dest)
+		} else {
 			outf(out, "ℹ️  %s already exists, so it is used as it is (the handlers expect the fields ID and Name)\n", f.dest)
-			continue
 		}
-		if err := writeFile(path, f.content, o.Force); err != nil {
-			return err
-		}
-		outf(out, "✨ %s created\n", f.dest)
 	}
 
 	if o.NoWire {
@@ -383,10 +388,18 @@ middleware of yours has checked the login and called c.MarkAuthenticated().`,
 					return fmt.Errorf("nothing was written because %s already exists (use --force to overwrite)", f.dest)
 				}
 			}
+			var files []newFile
 			for _, f := range plan {
-				if err := renderTo(f.tmpl, f.dest, data, force); err != nil {
+				content, err := render(f.tmpl, data)
+				if err != nil {
 					return err
 				}
+				files = append(files, newFile{f.dest, content})
+			}
+			if err := writeFiles(files, force); err != nil {
+				return err
+			}
+			for _, f := range plan {
 				outf(cmd.OutOrStdout(), "✨ %s created\n", f.dest)
 			}
 			outln(cmd.OutOrStdout(), "👉 Run: docker compose up --build")

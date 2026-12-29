@@ -392,7 +392,7 @@ func atomicWrite(path string, content []byte) error {
 		return err
 	}
 	name := tmp.Name()
-	if _, err := tmp.Write(content); err != nil {
+	if _, err := writeTo(tmp, content); err != nil {
 		_ = tmp.Close()
 		_ = os.Remove(name)
 		return err
