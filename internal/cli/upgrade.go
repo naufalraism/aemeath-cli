@@ -8,12 +8,9 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
-	"os/signal"
 	"path/filepath"
 	"regexp"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -41,11 +38,11 @@ func goLatest(ctx context.Context, module string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	var out, errs bytes.Buffer
-	cmd := exec.CommandContext(ctx, "go", "list", "-m", "-json", module+"@latest")
+	cmd := command(ctx, "go", "list", "-m", "-json", module+"@latest")
 	cmd.Stdout, cmd.Stderr = &out, &errs
 	// Outside a module: go list -m module@latest needs no go.mod.
 	cmd.Dir = os.TempDir()
-	if err := cmd.Run(); err != nil {
+	if err := ended(cmd.Run()); err != nil {
 		return "", fmt.Errorf("looking up the latest %s: %v: %s", module, err, firstLine(strings.TrimSpace(errs.String())))
 	}
 	var m struct{ Version string }
@@ -59,10 +56,10 @@ func goSource(ctx context.Context, module, version string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	var out, errs bytes.Buffer
-	cmd := exec.CommandContext(ctx, "go", "mod", "download", "-json", module+"@"+version)
+	cmd := command(ctx, "go", "mod", "download", "-json", module+"@"+version)
 	cmd.Stdout, cmd.Stderr = &out, &errs
 	cmd.Dir = os.TempDir()
-	if err := cmd.Run(); err != nil {
+	if err := ended(cmd.Run()); err != nil {
 		return "", fmt.Errorf("downloading %s@%s: %v: %s", module, version, err, firstLine(strings.TrimSpace(errs.String()+out.String())))
 	}
 	var m struct{ Dir string }
@@ -73,10 +70,10 @@ func goSource(ctx context.Context, module, version string) (string, error) {
 }
 
 func runCommand(ctx context.Context, dir string, out io.Writer, name string, args ...string) error {
-	cmd := exec.CommandContext(ctx, name, args...)
+	cmd := command(ctx, name, args...)
 	cmd.Dir = dir
 	cmd.Stdout, cmd.Stderr = out, out
-	return cmd.Run()
+	return ended(cmd.Run())
 }
 
 // versions is what "upgrade" and "doctor --online" compare.
@@ -185,7 +182,7 @@ To upgrade the CLI itself:
 			if apply && check {
 				return errors.New("--check only shows; --apply upgrades: use one of them")
 			}
-			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+			ctx, stop := untilStopped()
 			defer stop()
 			return runUpgrade(ctx, ".", apply, to, cmd.OutOrStdout())
 		},

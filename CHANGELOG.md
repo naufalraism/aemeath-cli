@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+## [0.20.0] - 2026-12-28
+
+`aemeath new` writes framework **v0.37.0**; `aemeath generate` still needs **v0.19.0** or later. **Upgrade if you use `aemeath dev`.**
+
+- **New projects start on framework v0.37.0** (was v0.36.0). It closes a hole that could give a role back that was just taken away. **Upgrade existing projects that use sessions.**
+- **`aemeath dev` no longer takes all the memory of the computer** when a type that contains itself, such as a comment with replies, gets another name. The summary of API changes compared the two for ever. With many types that refer to each other it took minutes; now it does not.
+- **The summary of API changes lists removed parameters in a fixed order**, not another one each time.
+- **`aemeath dev` says when the server ended by itself**, for example because its port is in use. "Server running" stayed the last word.
+- **`aemeath upgrade` and `aemeath doctor` keep to their time limits** when go or npm started another program that hangs, such as git asking for a password.
+- **`aemeath dev` cleans up when you close its terminal** (Linux, macOS). It left the built program in the temporary folder each time, and could leave the server running.
+- **`aemeath dev` and `aemeath ts` no longer wait for ever** when `main` starts another program before `app.Listen`, such as a CSS watcher. The server did not start, and nothing said why.
+- **`aemeath generate api --db`: an id that no database can hold gets `400`.** With PostgreSQL, `GET /tasks/18446744073709551615` answered `500`. For handlers you have already: change `ID uint` to `ID int64` in the two inputs with `path:"id"`.
+- **`aemeath generate` leaves `main.go` alone when what it adds would not compile**: a package imported under another name, a name used for something else, or `// aemeath:handlers` above the line that creates the app. It prints the lines to add instead.
+- **`aemeath generate api --db --no-wire` prints the lines for the database you asked for**, not always those of SQLite.
+- **`aemeath generate api --db --database mysql` is refused when `main.go` opens another database.** It said "already registers the database plugin", and the app went on using, for example, SQLite.
+- **Every `aemeath generate` command needs a project.** `job`, `model`, `middleware` and `docker` wrote their files into any folder; now they say that there is no `go.mod`, as `api` and `test` did.
+- **`aemeath generate docker` writes its three files or none.** With a `docker-compose.yml` of your own it stopped after the `Dockerfile`.
+- **`aemeath generate api Doc` asks for a `--prefix`** when `main.go` has the API docs at `/docs`: with both on one path the server could not start.
+- **`aemeath generate api` in a `fullstack` project says when the React app cannot reach the routes.** The project's README told to generate them without `--prefix /api`; in development every call then failed with "Invalid JSON response". The README has the prefix now, and a resource `Asset` without one is refused: its routes took the place of the built app's scripts, and the page stayed empty.
+- **`aemeath generate` refuses names that Windows keeps for devices** (`Aux`, `Con`, `Com1`): the files could not be checked out there.
+- **`aemeath doctor` says that `PORT=abc` is not a port number**, not that the port is in use.
+- **`aemeath dev` skips a folder it may not read**, such as the data of a database in Docker (`./pgdata`). It ended with `watching .: permission denied`.
+- **`aemeath dev` builds again when more files changed than the system could report**, as when git switches branches. It printed `Watcher error` and went on with the old code.
+- **A full disk leaves nothing half done.** `aemeath new` and `aemeath generate` left an empty or half a project behind, and the same command was then refused because files "already exist"; `--force` had emptied the old file before it wrote the new one.
+
 ## [0.19.0] - 2026-12-27
 
 `aemeath new` writes framework **v0.36.0**; `aemeath generate` still needs **v0.19.0** or later.

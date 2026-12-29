@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -78,12 +77,12 @@ func generate(ctx context.Context, bin, dir string, o genOptions) (genResult, er
 		return genResult{}, err
 	}
 	docPath := filepath.Join(stage, "openapi.json")
-	cmd := exec.CommandContext(ctx, bin)
+	cmd := command(ctx, bin)
 	cmd.Dir = dir
 	cmd.Env = append(env, envTypeScriptOut+"="+stage, envOpenAPIOut+"="+docPath)
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out
-	runErr := cmd.Run()
+	runErr := ended(cmd.Run())
 	if runErr != nil && ctx.Err() == context.DeadlineExceeded {
 		return genResult{}, fmt.Errorf("%w %v; does main do work before app.Listen that blocks?\n%s", errGenTimeout, o.timeout, tail(out.String()))
 	}
@@ -134,7 +133,7 @@ func copyChanged(src, dst string, names []string) error {
 		if old, err := os.ReadFile(filepath.Join(dst, name)); err == nil && bytes.Equal(old, b) {
 			continue
 		}
-		if err := os.WriteFile(filepath.Join(dst, name), b, 0o644); err != nil {
+		if err := atomicWrite(filepath.Join(dst, name), b); err != nil {
 			return err
 		}
 	}

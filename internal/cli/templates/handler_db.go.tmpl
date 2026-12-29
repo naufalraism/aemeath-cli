@@ -33,12 +33,12 @@ type Create{{.Pascal}}In struct {
 
 // {{.Pascal}}ByIDIn selects one {{.Pascal}} through the {id} path parameter.
 type {{.Pascal}}ByIDIn struct {
-	ID uint `path:"id"`
+	ID int64 `path:"id"`
 }
 
 // Update{{.Pascal}}In is the request of PUT {{.Prefix}}/{{.Route}}/{id}.
 type Update{{.Pascal}}In struct {
-	ID   uint   `path:"id"`
+	ID   int64  `path:"id"`
 	Name string `json:"name" validate:"required,min=1,max=100"`
 }
 

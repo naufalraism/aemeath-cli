@@ -29,10 +29,11 @@ func validDatabase(k string) bool { return k == dbSQLite || k == dbPostgres || k
 // databaseNames lists the choices for help and error messages.
 const databaseNames = "sqlite, postgres, mysql"
 
-var (
-	postgresOpenRe = regexp.MustCompile(`\bpostgres\.Open\(`)
-	mysqlOpenRe    = regexp.MustCompile(`\bmysql\.Open\(`)
-)
+var databaseOpenRe = map[string]*regexp.Regexp{
+	dbSQLite:   regexp.MustCompile(`\bsqlite\.Open\(`),
+	dbPostgres: regexp.MustCompile(`\bpostgres\.Open\(`),
+	dbMySQL:    regexp.MustCompile(`\bmysql\.Open\(`),
+}
 
 // detectDatabase tells which database an existing project's main.go already
 // registers, so "generate api --db" keeps using it. It defaults to SQLite.
@@ -41,14 +42,30 @@ func detectDatabase(root string) string {
 	if err != nil {
 		return dbSQLite
 	}
-	src = withoutComments(src)
-	switch {
-	case postgresOpenRe.Match(src):
-		return dbPostgres
-	case mysqlOpenRe.Match(src):
-		return dbMySQL
+	if kinds := openedIn(withoutComments(src)); len(kinds) > 0 {
+		return kinds[0]
 	}
 	return dbSQLite
+}
+
+// openedDatabases lists the databases main.go opens as the generators write it:
+// none when it opens its own in another way.
+func openedDatabases(root string) []string {
+	src, err := os.ReadFile(filepath.Join(root, "main.go"))
+	if err != nil {
+		return nil
+	}
+	return openedIn(withoutComments(src))
+}
+
+func openedIn(src []byte) []string {
+	var kinds []string
+	for _, kind := range []string{dbPostgres, dbMySQL, dbSQLite} {
+		if databaseOpenRe[kind].Match(src) {
+			kinds = append(kinds, kind)
+		}
+	}
+	return kinds
 }
 
 // sqliteOpen opens the SQLite file named by DATABASE_PATH, app.db when it is

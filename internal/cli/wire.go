@@ -9,6 +9,7 @@ import (
 	"go/scanner"
 	"go/token"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -155,9 +156,14 @@ func insertRegistration(src []byte, spec wireSpec) ([]byte, string) {
 	if mainFn == nil || mainFn.Body == nil {
 		return nil, "there is no func main() in main.go"
 	}
-	app := findAppVar(file, mainFn)
+	app, appPos := findAppVar(file, mainFn)
 	if app == "" {
 		return nil, "I could not find where main.go creates the app (aemeath.New())"
+	}
+	for _, im := range spec.Imports {
+		if why := nameTaken(file, im); why != "" {
+			return nil, why
+		}
 	}
 
 	off := func(p token.Pos) int { return fset.Position(p).Offset }
@@ -191,7 +197,7 @@ func insertRegistration(src []byte, spec wireSpec) ([]byte, string) {
 	if insertAt < 0 {
 		listen := regexp.MustCompile(`\.(Listen|ListenTLS|Serve)\(`)
 		for _, st := range mainFn.Body.List {
-			if listen.Match(src[off(st.Pos()):off(st.End())]) {
+			if st.Pos() > appPos && listen.Match(src[off(st.Pos()):off(st.End())]) {
 				insertAt = lineStart(off(st.Pos()))
 				break
 			}
@@ -199,6 +205,9 @@ func insertRegistration(src []byte, spec wireSpec) ([]byte, string) {
 	}
 	if insertAt < 0 {
 		return nil, "I could not find a place in main() (no `// " + spec.Marker + "` comment and no app.Listen call)"
+	}
+	if insertAt <= off(appPos) {
+		return nil, "the `// " + spec.Marker + "` comment stands above the line that creates the app"
 	}
 	edits := []edit{{insertAt, insertAt, "\t" + strings.ReplaceAll(spec.Stmt(app), "\n", "\n\t") + "\n"}}
 
@@ -233,8 +242,66 @@ func findMain(file *ast.File) *ast.FuncDecl {
 	return nil
 }
 
-// findAppVar returns the name of the variable assigned from aemeath.New().
-func findAppVar(file *ast.File, mainFn *ast.FuncDecl) string {
+// name is what the code calls the package.
+func (i importSpec) name() string {
+	if i.Alias != "" {
+		return i.Alias
+	}
+	return path.Base(i.Path)
+}
+
+// nameTaken says why code added to main.go could not use the package im by
+// its name, or "": the file imports it under another name, or the name means
+// something else there. What was added did not compile then.
+func nameTaken(file *ast.File, im importSpec) string {
+	for _, have := range file.Imports {
+		other := importSpec{Path: strings.Trim(have.Path.Value, `"`)}
+		if have.Name != nil {
+			other.Alias = have.Name.Name
+		}
+		switch {
+		case other.Path == im.Path && other.name() != im.name():
+			return "main.go imports " + im.Path + " as " + other.name()
+		case other.Path != im.Path && other.name() == im.name():
+			return "main.go uses the name " + im.name() + " for " + other.Path
+		}
+	}
+	taken := false
+	ast.Inspect(file, func(n ast.Node) bool {
+		var names []*ast.Ident
+		switch v := n.(type) {
+		case *ast.AssignStmt:
+			if v.Tok == token.DEFINE {
+				for _, e := range v.Lhs {
+					if id, ok := e.(*ast.Ident); ok {
+						names = append(names, id)
+					}
+				}
+			}
+		case *ast.ValueSpec:
+			names = v.Names
+		case *ast.TypeSpec:
+			names = append(names, v.Name)
+		case *ast.FuncDecl:
+			if v.Recv == nil {
+				names = append(names, v.Name)
+			}
+		}
+		for _, id := range names {
+			taken = taken || id.Name == im.name()
+		}
+		fn, ok := n.(*ast.FuncDecl)
+		return !ok || fn.Name.Name == "main" // what other functions name inside is theirs
+	})
+	if taken {
+		return "main.go uses the name " + im.name() + " for something else"
+	}
+	return ""
+}
+
+// findAppVar returns the name of the variable assigned from aemeath.New(),
+// and where that is.
+func findAppVar(file *ast.File, mainFn *ast.FuncDecl) (string, token.Pos) {
 	pkg := "aemeath"
 	for _, im := range file.Imports {
 		if strings.Trim(im.Path.Value, `"`) == aemeathModule && im.Name != nil {
@@ -253,7 +320,7 @@ func findAppVar(file *ast.File, mainFn *ast.FuncDecl) string {
 		id, ok := sel.X.(*ast.Ident)
 		return ok && id.Name == pkg
 	}
-	name := ""
+	name, pos := "", token.NoPos
 	ast.Inspect(mainFn.Body, func(n ast.Node) bool {
 		if name != "" {
 			return false
@@ -262,17 +329,17 @@ func findAppVar(file *ast.File, mainFn *ast.FuncDecl) string {
 		case *ast.AssignStmt:
 			if len(v.Rhs) == 1 && len(v.Lhs) == 1 && isNew(v.Rhs[0]) {
 				if id, ok := v.Lhs[0].(*ast.Ident); ok {
-					name = id.Name
+					name, pos = id.Name, v.Pos()
 				}
 			}
 		case *ast.ValueSpec:
 			if len(v.Values) == 1 && len(v.Names) == 1 && isNew(v.Values[0]) {
-				name = v.Names[0].Name
+				name, pos = v.Names[0].Name, v.Pos()
 			}
 		}
 		return true
 	})
-	return name
+	return name, pos
 }
 
 // importEdit adds import specs. A block `import ( ... )` gets them before its
@@ -325,7 +392,7 @@ func atomicWrite(path string, content []byte) error {
 		return err
 	}
 	name := tmp.Name()
-	if _, err := tmp.Write(content); err != nil {
+	if _, err := writeTo(tmp, content); err != nil {
 		_ = tmp.Close()
 		_ = os.Remove(name)
 		return err

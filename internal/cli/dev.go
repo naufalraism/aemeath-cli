@@ -42,11 +42,11 @@ type runner struct {
 }
 
 func (r *runner) build(ctx context.Context) error {
-	cmd := exec.CommandContext(ctx, "go", "build", "-o", r.bin, r.pkg)
+	cmd := command(ctx, "go", "build", "-o", r.bin, r.pkg)
 	cmd.Dir = r.dir
 	cmd.Stdout = r.stdout
 	cmd.Stderr = r.stderr
-	return cmd.Run()
+	return ended(cmd.Run())
 }
 
 func (r *runner) start(env []string) error {
@@ -143,21 +143,32 @@ func holdsSource(root string) bool {
 	return found
 }
 
-// addTree watches root and every directory below it that is not ignored.
+// addTree watches root and every directory below it that is not ignored. One
+// that cannot be read, such as the data of a database in Docker, or that is
+// gone meanwhile, is skipped.
 func addTree(w *fsnotify.Watcher, root string) error {
+	skip := func(path string, err error) error {
+		if path != root && (errors.Is(err, fs.ErrPermission) || errors.Is(err, fs.ErrNotExist)) {
+			return nil
+		}
+		return err
+	}
 	return filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
-			return nil // unreadable entries are skipped, never fatal
+			return skip(path, err)
 		}
 		if d.IsDir() {
 			if path != root && ignoredDir(d.Name()) {
 				return filepath.SkipDir
 			}
-			return w.Add(path)
+			return skip(path, w.Add(path))
 		}
 		return nil
 	})
 }
+
+// newWatcher is fsnotify.NewWatcher (a variable so a test can report errors).
+var newWatcher = fsnotify.NewWatcher
 
 // runDev builds and runs the project, and rebuilds when relevant files change.
 // A failed build keeps the previous version running. It returns when ctx is done.
@@ -176,7 +187,7 @@ func runDev(ctx context.Context, opts devOptions) error {
 	defer func() { _ = os.RemoveAll(tmp) }()
 	bin := filepath.Join(tmp, binaryName("app"))
 
-	watcher, err := fsnotify.NewWatcher()
+	watcher, err := newWatcher()
 	if err != nil {
 		return fmt.Errorf("creating the file watcher: %w", err)
 	}
@@ -282,6 +293,12 @@ func runDev(ctx context.Context, opts devOptions) error {
 		say("✅ Server running. Watching for changes (Ctrl+C to stop).")
 	}
 
+	watch := func(dir string) {
+		if err := addTree(watcher, dir); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			say("⚠️  Changes in %s may go unnoticed: %v", dir, err)
+		}
+	}
+
 	say("⚡ Aemeath dev server (hot reload)")
 	rebuild()
 
@@ -317,7 +334,7 @@ func runDev(ctx context.Context, opts devOptions) error {
 			// Directories created later (for example by "aemeath generate") must be watched too.
 			if ev.Has(fsnotify.Create) {
 				if info, err := os.Stat(ev.Name); err == nil && info.IsDir() && !ignoredDir(info.Name()) {
-					_ = addTree(watcher, ev.Name)
+					watch(ev.Name)
 					// One that was moved in, or filled before it was watched,
 					// has files no event comes for.
 					if holdsSource(ev.Name) {
@@ -331,12 +348,29 @@ func runDev(ctx context.Context, opts devOptions) error {
 				schedule()
 			}
 
+		case <-r.done: // nil, so never ready, when no server runs
+			if ctx.Err() != nil {
+				continue // Ctrl+C in a terminal reaches the server too
+			}
+			// Said here, under what the server wrote: "Server running" is
+			// printed before a server that cannot start has ended.
+			say("❌ The server ended by itself (%v): see what it wrote above. It starts again when you save a file.", r.cmd.ProcessState)
+			r.cmd, r.done = nil, nil
+
 		case <-trigger:
 			rebuild()
 
 		case err, ok := <-watcher.Errors:
 			if !ok {
 				return nil
+			}
+			if errors.Is(err, fsnotify.ErrEventOverflow) {
+				// More changed at once than the system queues, as when git
+				// switches branches: any file may have, and new folders.
+				watch(opts.dir)
+				say("🔄 Many changes detected")
+				schedule()
+				continue
 			}
 			say("⚠️  Watcher error: %v", err)
 		}

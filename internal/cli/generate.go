@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -57,6 +58,12 @@ type resourceOpts struct {
 	Auth     bool // the routes answer 401 without a login
 }
 
+// servesDocs reports whether main.go puts the API docs at /docs.
+func servesDocs(root string) bool {
+	src, err := os.ReadFile(filepath.Join(root, "main.go"))
+	return err == nil && strings.Contains(string(withoutComments(src)), ".EnableDocs(")
+}
+
 type plannedFile struct {
 	tmpl         string
 	dest         string
@@ -77,22 +84,27 @@ func generateResource(out io.Writer, o resourceOpts) error {
 	if err != nil {
 		return err
 	}
-	module := modulePath(o.Root)
-	if module == "" {
-		return fmt.Errorf("go.mod not found: run this command from the root of your project")
-	}
-	if err := checkFramework(o.Root); err != nil {
+	module, err := projectModule(o.Root)
+	if err != nil {
 		return err
 	}
 	prefix, err := normalizePrefix(o.Prefix)
 	if err != nil {
 		return err
 	}
+	if prefix+"/"+names.Route == "/docs" && servesDocs(o.Root) {
+		return fmt.Errorf("the routes of %s would be at /docs, where main.go has the API docs, and the server could not start; give them a prefix: --prefix /api", names.Pascal)
+	}
+	if prefix+"/"+names.Route == "/assets" && fileExists(filepath.Join(o.Root, viteConfig)) {
+		return fmt.Errorf("the routes of %s would be at /assets, where the built React app has its scripts, and its pages would stay empty; give them a prefix: --prefix /api", names.Pascal)
+	}
 	data := genData{Names: names, Module: module, Prefix: prefix, DB: o.DB, Auth: o.Auth}
 	if o.DB {
 		data.Database = o.Database
 		if data.Database == "" {
 			data.Database = detectDatabase(o.Root)
+		} else if has := openedDatabases(o.Root); len(has) > 0 && !slices.Contains(has, data.Database) && !o.NoWire {
+			return fmt.Errorf("main.go opens %s, and an app has one database: leave out --database to use it, or change main.go to %s first", has[0], data.Database)
 		}
 	}
 
@@ -124,21 +136,27 @@ func generateResource(out io.Writer, o resourceOpts) error {
 		return fmt.Errorf("nothing was written because %s already exist(s) (use --force to overwrite)", strings.Join(taken, ", "))
 	}
 
+	files := make([]newFile, 0, len(plan))
 	for _, f := range plan {
-		path := filepath.Join(o.Root, f.dest)
-		if f.skipIfExists && fileExists(path) {
+		if path := filepath.Join(o.Root, f.dest); !f.skipIfExists || !fileExists(path) {
+			files = append(files, newFile{path, f.content})
+		}
+	}
+	if err := writeFiles(files, o.Force); err != nil {
+		return err
+	}
+	for i, f := range plan {
+		if i < len(files) { // only the last one, the model, is ever left out
+			outf(out, "✨ %s created\n", f.dest)
+		} else {
 			outf(out, "ℹ️  %s already exists, so it is used as it is (the handlers expect the fields ID and Name)\n", f.dest)
-			continue
 		}
-		if err := writeFile(path, f.content, o.Force); err != nil {
-			return err
-		}
-		outf(out, "✨ %s created\n", f.dest)
 	}
 
 	if o.NoWire {
-		printManualHandlerWiring(out, module, names, o.DB)
+		printManualHandlerWiring(out, module, names, data.Database)
 		printAccess(out, prefix+"/"+names.Route, o.Auth)
+		printNotForwarded(out, o.Root, prefix+"/"+names.Route)
 		return nil
 	}
 	if o.DB {
@@ -151,7 +169,34 @@ func generateResource(out io.Writer, o resourceOpts) error {
 		"handlers." + names.Pascal + "Handler(app)",
 	}, fmt.Sprintf("import %q", module+"/handlers"))
 	printAccess(out, prefix+"/"+names.Route, o.Auth)
+	printNotForwarded(out, o.Root, prefix+"/"+names.Route)
 	return nil
+}
+
+var viteConfig = filepath.Join("web", "vite.config.ts")
+
+// forwardedRe finds the paths in the proxy section of vite.config.ts.
+var forwardedRe = regexp.MustCompile("[\"'](/[^\"']*)[\"']\\s*:")
+
+// printNotForwarded says so when the React app in web/ cannot reach the routes
+// while developing: Vite answers a path it does not forward with a page, and
+// the client reports invalid JSON.
+func printNotForwarded(out io.Writer, root, path string) {
+	src, err := os.ReadFile(filepath.Join(root, viteConfig))
+	if err != nil {
+		return
+	}
+	forwarded := forwardedRe.FindAllSubmatch(src, -1)
+	for _, m := range forwarded {
+		if strings.HasPrefix(path, string(m[1])) {
+			return
+		}
+	}
+	if len(forwarded) == 0 {
+		return // no proxy section of a kind this reads
+	}
+	outf(out, "⚠️  The React app cannot reach %s while developing: web/vite.config.ts forwards only other paths to Go.\n", path)
+	outln(out, "     Generate with --prefix /api, or add the path there.")
 }
 
 // printAccess says who can use the new routes. Open routes are easy to try,
@@ -165,12 +210,12 @@ func printAccess(out io.Writer, path string, auth bool) {
 	outln(out, "     Before the app is public, add aemeath.RequireAuth() to its routes, or generate with --auth.")
 }
 
-func printManualHandlerWiring(out io.Writer, module string, n Names, db bool) {
+func printManualHandlerWiring(out io.Writer, module string, n Names, database string) {
 	outln(out, "👉 Register it in main.go:")
 	outf(out, "     import %q\n", module+"/handlers")
-	if db {
+	if database != "" {
 		outln(out, "     // and the database plugin, before the handlers:")
-		outln(out, `     //   database, err := sqlite.Open(cmp.Or(os.Getenv("DATABASE_PATH"), "app.db")) ... app.RegisterPlugin(database)`)
+		outf(out, "     import %q\n     %s\n", dbImportPath(database), dbManualLine(database))
 	}
 	outf(out, "     handlers.%sHandler(app)\n", n.Pascal)
 }
@@ -209,10 +254,10 @@ func generateJob(out io.Writer, root, rawName string, force, noWire bool) error 
 	if err != nil {
 		return err
 	}
-	if err := checkFramework(root); err != nil {
+	module, err := projectModule(root)
+	if err != nil {
 		return err
 	}
-	module := modulePath(root)
 	dest := filepath.Join("jobs", names.File+".go")
 	if err := renderTo("job.go.tmpl", filepath.Join(root, dest), genData{Names: names, Module: module}, force); err != nil {
 		return err
@@ -329,15 +374,32 @@ middleware of yours has checked the login and called c.MarkAuthenticated().`,
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cmd.SilenceUsage = true
+			if _, err := projectModule("."); err != nil {
+				return err
+			}
 			data := projectData{GoVersion: goVersion(), Web: fileExists(filepath.Join("web", "package.json")), Database: projectDatabase(".")}
-			for _, f := range []struct{ tmpl, dest string }{
+			plan := []struct{ tmpl, dest string }{
 				{"Dockerfile.tmpl", "Dockerfile"},
 				{"docker-compose.yml.tmpl", "docker-compose.yml"},
 				{"dockerignore.tmpl", ".dockerignore"},
-			} {
-				if err := renderTo(f.tmpl, f.dest, data, force); err != nil {
+			}
+			for _, f := range plan {
+				if !force && fileExists(f.dest) {
+					return fmt.Errorf("nothing was written because %s already exists (use --force to overwrite)", f.dest)
+				}
+			}
+			var files []newFile
+			for _, f := range plan {
+				content, err := render(f.tmpl, data)
+				if err != nil {
 					return err
 				}
+				files = append(files, newFile{f.dest, content})
+			}
+			if err := writeFiles(files, force); err != nil {
+				return err
+			}
+			for _, f := range plan {
 				outf(cmd.OutOrStdout(), "✨ %s created\n", f.dest)
 			}
 			outln(cmd.OutOrStdout(), "👉 Run: docker compose up --build")
@@ -352,11 +414,8 @@ func generateTestOnly(out io.Writer, root, rawName, rawPrefix string, db, auth, 
 	if err != nil {
 		return err
 	}
-	module := modulePath(root)
-	if module == "" {
-		return fmt.Errorf("go.mod not found: run this command from the root of your project")
-	}
-	if err := checkFramework(root); err != nil {
+	module, err := projectModule(root)
+	if err != nil {
 		return err
 	}
 	prefix, err := normalizePrefix(rawPrefix)
@@ -381,10 +440,10 @@ func generateSimple(out io.Writer, root string, s simpleGen, rawName string, for
 	if err != nil {
 		return err
 	}
-	if err := checkFramework(root); err != nil {
+	module, err := projectModule(root)
+	if err != nil {
 		return err
 	}
-	module := modulePath(root)
 	dest := filepath.Join(s.dir, names.File+s.suffix)
 	if err := renderTo(s.tmpl, filepath.Join(root, dest), genData{Names: names, Module: module}, force); err != nil {
 		return err
@@ -395,16 +454,19 @@ func generateSimple(out io.Writer, root string, s simpleGen, rawName string, for
 		outln(out, "👉 Run 'go mod tidy' to add gorm.io/gorm. aemeath generate api "+names.Pascal+" --db uses this model.")
 	case "middleware":
 		outln(out, "👉 Use it in main.go (the order of middlewares matters, so this is not done for you):")
-		outf(out, "     import %q\n     app.Use(middleware.%sMiddleware())\n", moduleOr(module)+"/middleware", names.Pascal)
+		outf(out, "     import %q\n     app.Use(middleware.%sMiddleware())\n", module+"/middleware", names.Pascal)
 	}
 	return nil
 }
 
-func moduleOr(module string) string {
+// projectModule returns the module path of the project in root. Every generator
+// asks for it first: in another folder its files would be of no use.
+func projectModule(root string) (string, error) {
+	module := modulePath(root)
 	if module == "" {
-		return "<your-module>"
+		return "", fmt.Errorf("go.mod not found: run this command from the root of your project")
 	}
-	return module
+	return module, checkFramework(root)
 }
 
 func dbImportPath(kind string) string {

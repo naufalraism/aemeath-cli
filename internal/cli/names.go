@@ -61,6 +61,9 @@ func parseName(raw string) (Names, error) {
 	plural := append([]string(nil), lower...)
 	plural[len(plural)-1] = pluralize(plural[len(plural)-1])
 
+	if file := strings.Join(lower, ""); windowsDevice.MatchString(file) {
+		return Names{}, fmt.Errorf("invalid name %q: Windows reserves %s for a device, so the files could not be checked out there", raw, file)
+	}
 	return Names{
 		Pascal: p,
 		Camel:  strings.ToLower(p[:1]) + p[1:],

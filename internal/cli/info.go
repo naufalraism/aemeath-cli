@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -85,10 +84,10 @@ func collectInfo(ctx context.Context, dir string) projectInfo {
 func runQuiet(ctx context.Context, dir, name string, args ...string) string {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, name, args...)
+	cmd := command(ctx, name, args...)
 	cmd.Dir = dir
 	out, err := cmd.Output()
-	if err != nil {
+	if ended(err) != nil {
 		return ""
 	}
 	return strings.TrimSpace(string(out))

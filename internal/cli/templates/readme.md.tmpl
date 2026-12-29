@@ -39,8 +39,8 @@ For production, `npm run build` in `web/` fills `web/dist`, which the Go server 
 ## Add more
 
 ```bash
-aemeath generate api Product{{if .DB}} --db{{end}}   # CRUD handlers + tests, registered in main.go for you
-aemeath generate api Product{{if .DB}} --db{{end}} --auth   # the same, but only for logged-in users
+aemeath generate api Product{{if .DB}} --db{{end}}{{if .Web}} --prefix /api{{end}}   # CRUD handlers + tests, registered in main.go for you
+aemeath generate api Product{{if .DB}} --db{{end}}{{if .Web}} --prefix /api{{end}} --auth   # the same, but only for logged-in users
 aemeath generate job SendEmail                      # a background job with a retrying runner
 aemeath generate docker                             # Dockerfile + docker-compose.yml
 aemeath ts --out web/src/api                        # TypeScript client, Zod schemas, React Query hooks

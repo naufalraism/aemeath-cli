@@ -1,0 +1,444 @@
+{
+ "components": {
+  "schemas": {
+   "Item": {
+    "type": "object",
+    "required": [
+     "id",
+     "gone",
+     "maybe"
+    ],
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "gone": {
+      "type": "string"
+     },
+     "opt": {
+      "type": "string"
+     },
+     "maybe": {
+      "type": "string"
+     },
+     "same": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "a",
+       "b",
+       null
+      ]
+     },
+     "free": {
+      "type": "string",
+      "enum": [
+       "x"
+      ]
+     },
+     "fixed": {
+      "type": "string"
+     },
+     "size": {
+      "type": "number"
+     },
+     "when": {
+      "type": "string"
+     },
+     "any": {},
+     "tags": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "map": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "integer"
+      }
+     },
+     "mapToNone": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "integer"
+      }
+     },
+     "noneToMap": {
+      "type": "object"
+     },
+     "ref": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/Leaf"
+       }
+      ],
+      "description": "d"
+     },
+     "nref": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Leaf"
+       },
+       {
+        "enum": [
+         null
+        ]
+       }
+      ]
+     },
+     "two": {
+      "allOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "string"
+       }
+      ]
+     },
+     "alt": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "integer"
+       }
+      ]
+     },
+     "alt3": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "integer"
+       },
+       {
+        "enum": [
+         null
+        ]
+       }
+      ]
+     },
+     "untyped": {
+      "properties": {
+       "x": {
+        "type": "string"
+       }
+      }
+     },
+     "self": {
+      "$ref": "#/components/schemas/Item"
+     }
+    }
+   },
+   "Leaf": {
+    "type": "object",
+    "properties": {
+     "v": {
+      "type": "string"
+     }
+    }
+   }
+  }
+ },
+ "paths": {
+  "/same": {
+   "get": {
+    "deprecated": true,
+    "security": [
+     {
+      "b": []
+     }
+    ],
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "a"
+       ],
+       "pattern": "^a",
+       "minLength": 1,
+       "x-accept": [
+        "png"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "204": {}
+    }
+   }
+  },
+  "/a": {
+   "get": {
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Item"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "r"
+        ],
+        "properties": {
+         "r": {
+          "type": "string"
+         },
+         "o": {
+          "type": "string"
+         },
+         "gone": {
+          "type": "string"
+         },
+         "n": {
+          "type": "integer"
+         },
+         "f": {
+          "type": "number"
+         },
+         "nul": {
+          "type": "string",
+          "nullable": true
+         },
+         "nn": {
+          "type": "string"
+         },
+         "e": {
+          "type": "string",
+          "enum": [
+           "a",
+           "b"
+          ]
+         },
+         "e2": {
+          "type": "string",
+          "enum": [
+           "a"
+          ]
+         },
+         "e3": {
+          "type": "string"
+         },
+         "min": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+         },
+         "len": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 5
+         },
+         "items": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+           "type": "object",
+           "properties": {
+            "q": {
+             "type": "string"
+            }
+           }
+          }
+         },
+         "big": {
+          "type": "number",
+          "maximum": 1000000000000000.0
+         },
+         "dec": {
+          "type": "number",
+          "minimum": 0.5
+         },
+         "ex": {
+          "type": "number",
+          "minimum": 1
+         },
+         "exs": {
+          "type": "number",
+          "minimum": 1,
+          "exclusiveMinimum": true
+         },
+         "p": {
+          "type": "string",
+          "pattern": "^a"
+         },
+         "p2": {
+          "type": "string",
+          "pattern": "^a"
+         },
+         "file": {
+          "type": "string",
+          "format": "binary",
+          "x-accept": [
+           "png"
+          ]
+         },
+         "filesame": {
+          "type": "string",
+          "format": "binary",
+          "x-accept": [
+           "png"
+          ]
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "x": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {}
+    }
+   },
+   "patch": {
+    "parameters": [
+     {
+      "in": "query",
+      "name": "lim",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "old",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "pp",
+      "required": true
+     },
+     {
+      "in": "query",
+      "name": "was",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "201": {}
+    }
+   },
+   "delete": {
+    "deprecated": true,
+    "responses": {}
+   }
+  },
+  "/login": {
+   "get": {
+    "security": [
+     {
+      "b": []
+     }
+    ],
+    "responses": {}
+   },
+   "post": {
+    "responses": {}
+   },
+   "put": {
+    "requestBody": {
+     "content": {
+      "a/b": {}
+     }
+    },
+    "responses": {}
+   },
+   "patch": {
+    "responses": {}
+   },
+   "delete": {
+    "responses": {}
+   },
+   "head": {
+    "requestBody": {
+     "content": {
+      "a/b": {}
+     }
+    },
+    "responses": {}
+   }
+  },
+  "/z": {
+   "options": {
+    "responses": {}
+   },
+   "get": {
+    "responses": {}
+   }
+  }
+ }
+}
