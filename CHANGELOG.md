@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## [0.21.0] - 2026-12-30
+
+`aemeath new` writes framework **v0.38.0**; `aemeath generate` still needs **v0.19.0** or later.
+
+- **New projects start on framework v0.38.0** (was v0.37.0). An upload or a handler that took longer than 15 seconds was carried out, and the client got no answer. **Upgrade existing projects: `aemeath upgrade --apply`.**
+
 ## [0.20.0] - 2026-12-28
 
 `aemeath new` writes framework **v0.37.0**; `aemeath generate` still needs **v0.19.0** or later. **Upgrade if you use `aemeath dev`.**
