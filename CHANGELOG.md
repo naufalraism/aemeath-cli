@@ -23,6 +23,8 @@
 - **`aemeath generate api` in a `fullstack` project says when the React app cannot reach the routes.** The project's README told to generate them without `--prefix /api`; in development every call then failed with "Invalid JSON response". The README has the prefix now, and a resource `Asset` without one is refused: its routes took the place of the built app's scripts, and the page stayed empty.
 - **`aemeath generate` refuses names that Windows keeps for devices** (`Aux`, `Con`, `Com1`): the files could not be checked out there.
 - **`aemeath doctor` says that `PORT=abc` is not a port number**, not that the port is in use.
+- **`aemeath dev` skips a folder it may not read**, such as the data of a database in Docker (`./pgdata`). It ended with `watching .: permission denied`.
+- **`aemeath dev` builds again when more files changed than the system could report**, as when git switches branches. It printed `Watcher error` and went on with the old code.
 
 ## [0.19.0] - 2026-12-27
 
