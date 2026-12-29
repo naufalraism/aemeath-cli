@@ -227,8 +227,10 @@ func runUpgrade(ctx context.Context, dir string, apply bool, to string, out io.W
 	if err != nil {
 		return err
 	}
-	changelog, _ := os.ReadFile(filepath.Join(src, "CHANGELOG.md"))
-	if notes := changelogNotes(string(changelog), v.project, target); notes != "" {
+	changelog, err := os.ReadFile(filepath.Join(src, "CHANGELOG.md"))
+	if err != nil {
+		outf(out, "\n⚠️  The CHANGELOG of %s could not be read (%v): look for breaking changes and security notes at https://%s/releases\n", target, err, frameworkModule)
+	} else if notes := changelogNotes(string(changelog), v.project, target); notes != "" {
 		outf(out, "\nRead before upgrading from %s to %s (from the framework's CHANGELOG):\n\n%s\n", orUnknown(v.project), target, notes)
 	} else {
 		outf(out, "\nNo breaking changes or security notes between %s and %s.\n", orUnknown(v.project), target)

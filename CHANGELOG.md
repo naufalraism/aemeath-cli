@@ -9,6 +9,7 @@
 - **New projects start on framework v0.38.0** (was v0.37.0). An upload or a handler that took longer than 15 seconds was carried out, and the client got no answer. **Upgrade existing projects: `aemeath upgrade --apply`.**
 - **`aemeath new` leaves nothing behind wherever the disk gets full.** When it happened while the first resource was written, half a project stayed, and the same command was then refused because the folder "already exists".
 - **`aemeath new` keeps a link that has the name of the project**, when the folder it points to is not there. It was deleted.
+- **`aemeath upgrade` says when the CHANGELOG cannot be read.** It said "No breaking changes or security notes".
 
 ## [0.20.0] - 2026-12-28
 

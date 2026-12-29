@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"bytes"
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -51,5 +53,19 @@ func TestNewKeepsALinkToAMissingFolder(t *testing.T) {
 	}
 	if _, err := os.Lstat(link); err != nil {
 		t.Errorf("the link is gone: %v", err)
+	}
+}
+
+// Without the CHANGELOG nobody knows whether there are security notes.
+func TestUpgradeWithoutTheChangelogDoesNotSayAllIsWell(t *testing.T) {
+	fakeTools(t, frameworkVersion, resolveVersion(), "")
+	empty := t.TempDir()
+	tools.source = func(context.Context, string, string) (string, error) { return empty, nil }
+	var out bytes.Buffer
+	if err := runUpgrade(context.Background(), projectOn(t, "v0.22.0"), false, "", &out); err != nil {
+		t.Fatal(err)
+	}
+	if s := out.String(); strings.Contains(s, "No breaking changes") || !strings.Contains(s, "could not be read") || !strings.Contains(s, "releases") {
+		t.Errorf("%s", s)
 	}
 }
