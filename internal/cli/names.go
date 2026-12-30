@@ -36,13 +36,10 @@ func parseName(raw string) (Names, error) {
 			return Names{}, fmt.Errorf("invalid name %q: use only letters, digits, '-' and '_'", raw)
 		}
 	}
-	if first := rune(raw[0]); first >= unicode.MaxASCII || !unicode.IsLetter(first) {
+	if first := rune(raw[0]); !unicode.IsLetter(first) {
 		return Names{}, fmt.Errorf("invalid name %q: it must start with a letter", raw)
 	}
 	words := splitWords(raw)
-	if len(words) == 0 {
-		return Names{}, fmt.Errorf("invalid name %q", raw)
-	}
 	if len(raw) > 64 {
 		return Names{}, fmt.Errorf("name is too long (max 64 characters)")
 	}
@@ -92,7 +89,7 @@ func splitWords(s string) []string {
 		if unicode.IsUpper(r) && len(cur) > 0 {
 			prev := runes[i-1]
 			nextLower := i+1 < len(runes) && unicode.IsLower(runes[i+1])
-			if unicode.IsLower(prev) || unicode.IsDigit(prev) || (unicode.IsUpper(prev) && nextLower) {
+			if unicode.IsLower(prev) || unicode.IsDigit(prev) || nextLower {
 				flush()
 			}
 		}

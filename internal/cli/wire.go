@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"go/ast"
 	"go/format"
@@ -12,7 +13,6 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strings"
 )
 
@@ -79,7 +79,7 @@ func wireMain(dir string, spec wireSpec) (wireResult, error) {
 		}
 		return wireResult{}, err
 	}
-	if spec.Already != nil && spec.Already.Match(withoutComments(src)) {
+	if spec.Already.Match(withoutComments(src)) {
 		return wireResult{Outcome: alreadyWired}, nil
 	}
 
@@ -129,15 +129,14 @@ func withoutComments(src []byte) []byte {
 }
 
 // edit replaces src[start:end] with text. All edits are computed against the
-// original source and applied from the end of the file to the start, so no
-// edit shifts the offsets of another.
+// original source and given from the end of the file to the start, so no edit
+// shifts the offsets of the next.
 type edit struct {
 	start, end int
 	text       string
 }
 
 func applyEdits(src []byte, edits []edit) []byte {
-	sort.SliceStable(edits, func(i, j int) bool { return edits[i].start > edits[j].start })
 	out := append([]byte(nil), src...)
 	for _, e := range edits {
 		out = append(out[:e.start], append([]byte(e.text), out[e.end:]...)...)
@@ -178,14 +177,12 @@ func insertRegistration(src []byte, spec wireSpec) ([]byte, string) {
 	// Where the statement goes: after the last related statement, else after the
 	// marker comment, else just before the statement that starts the server.
 	insertAt := -1
-	if spec.After != nil {
-		for _, st := range mainFn.Body.List {
-			if spec.After.Match(src[off(st.Pos()):off(st.End())]) {
-				insertAt = lineEnd(off(st.End()))
-			}
+	for _, st := range mainFn.Body.List {
+		if spec.After.Match(src[off(st.Pos()):off(st.End())]) {
+			insertAt = lineEnd(off(st.End()))
 		}
 	}
-	if insertAt < 0 && spec.Marker != "" {
+	if insertAt < 0 {
 		for _, cg := range file.Comments {
 			for _, c := range cg.List {
 				if strings.Contains(c.Text, spec.Marker) && c.Pos() > mainFn.Body.Lbrace && c.End() < mainFn.Body.Rbrace {
@@ -223,7 +220,7 @@ func insertRegistration(src []byte, spec wireSpec) ([]byte, string) {
 		}
 	}
 	if len(missing) > 0 {
-		edits = append(edits, importEdit(src, fset, file, missing))
+		edits = append(edits, importEdit(src, fset, file, missing)) // the imports stand above main
 	}
 
 	formatted, err := format.Source(applyEdits(src, edits))
@@ -271,11 +268,9 @@ func nameTaken(file *ast.File, im importSpec) string {
 		var names []*ast.Ident
 		switch v := n.(type) {
 		case *ast.AssignStmt:
-			if v.Tok == token.DEFINE {
-				for _, e := range v.Lhs {
-					if id, ok := e.(*ast.Ident); ok {
-						names = append(names, id)
-					}
+			for _, e := range v.Lhs {
+				if id, ok := e.(*ast.Ident); ok {
+					names = append(names, id)
 				}
 			}
 		case *ast.ValueSpec:
@@ -327,13 +322,13 @@ func findAppVar(file *ast.File, mainFn *ast.FuncDecl) (string, token.Pos) {
 		}
 		switch v := n.(type) {
 		case *ast.AssignStmt:
-			if len(v.Rhs) == 1 && len(v.Lhs) == 1 && isNew(v.Rhs[0]) {
+			if isNew(v.Rhs[0]) {
 				if id, ok := v.Lhs[0].(*ast.Ident); ok {
 					name, pos = id.Name, v.Pos()
 				}
 			}
 		case *ast.ValueSpec:
-			if len(v.Values) == 1 && len(v.Names) == 1 && isNew(v.Values[0]) {
+			if len(v.Values) > 0 && isNew(v.Values[0]) {
 				name, pos = v.Names[0].Name, v.Pos()
 			}
 		}
@@ -365,7 +360,7 @@ func importEdit(src []byte, fset *token.FileSet, file *ast.File, specs []string)
 		return edit{at, at, "\nimport (\n" + add + ")\n"}
 	case decl.Lparen.IsValid():
 		at := off(decl.Rparen)
-		if at > 0 && src[at-1] != '\n' {
+		if src[at-1] != '\n' {
 			return edit{at, at, "\n" + add}
 		}
 		return edit{at, at, add}
@@ -392,22 +387,14 @@ func atomicWrite(path string, content []byte) error {
 		return err
 	}
 	name := tmp.Name()
-	if _, err := writeTo(tmp, content); err != nil {
-		_ = tmp.Close()
-		_ = os.Remove(name)
-		return err
+	_, err = writeTo(tmp, content)
+	if err = errors.Join(err, tmp.Close(), os.Chmod(name, mode)); err == nil {
+		if err = os.Rename(name, target); err != nil {
+			err = fmt.Errorf("replacing %s: %w", path, err)
+		}
 	}
-	if err := tmp.Close(); err != nil {
+	if err != nil {
 		_ = os.Remove(name)
-		return err
 	}
-	if err := os.Chmod(name, mode); err != nil {
-		_ = os.Remove(name)
-		return err
-	}
-	if err := os.Rename(name, target); err != nil {
-		_ = os.Remove(name)
-		return fmt.Errorf("replacing %s: %w", path, err)
-	}
-	return nil
+	return err
 }

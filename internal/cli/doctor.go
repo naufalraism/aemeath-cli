@@ -218,7 +218,7 @@ func checkDotEnv(dir string, env map[string]string) []finding {
 	}
 	var short []string
 	for _, k := range sortedEnvKeys(env) {
-		if secretKeyRe.MatchString(k) && k != "DATABASE_URL" && len(env[k]) > 0 && len(env[k]) < 32 {
+		if secretKeyRe.MatchString(k) && len(env[k]) > 0 && len(env[k]) < 32 {
 			short = append(short, k)
 		}
 	}
@@ -284,7 +284,6 @@ func gitTracks(ctx context.Context, dir, name string) (tracked bool, why string)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "LC_ALL=C") // its messages in English
 	out, err := cmd.Output()
-	err = ended(err)
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
 		msg := strings.TrimPrefix(firstLine(strings.TrimSpace(string(exit.Stderr))), "fatal: ")

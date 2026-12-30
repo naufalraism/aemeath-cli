@@ -38,11 +38,7 @@ var databaseOpenRe = map[string]*regexp.Regexp{
 // detectDatabase tells which database an existing project's main.go already
 // registers, so "generate api --db" keeps using it. It defaults to SQLite.
 func detectDatabase(root string) string {
-	src, err := os.ReadFile(filepath.Join(root, "main.go"))
-	if err != nil {
-		return dbSQLite
-	}
-	if kinds := openedIn(withoutComments(src)); len(kinds) > 0 {
+	if kinds := openedDatabases(root); len(kinds) > 0 {
 		return kinds[0]
 	}
 	return dbSQLite
@@ -51,14 +47,8 @@ func detectDatabase(root string) string {
 // openedDatabases lists the databases main.go opens as the generators write it:
 // none when it opens its own in another way.
 func openedDatabases(root string) []string {
-	src, err := os.ReadFile(filepath.Join(root, "main.go"))
-	if err != nil {
-		return nil
-	}
-	return openedIn(withoutComments(src))
-}
-
-func openedIn(src []byte) []string {
+	src, _ := os.ReadFile(filepath.Join(root, "main.go"))
+	src = withoutComments(src)
 	var kinds []string
 	for _, kind := range []string{dbPostgres, dbMySQL, dbSQLite} {
 		if databaseOpenRe[kind].Match(src) {
@@ -76,8 +66,8 @@ const sqliteOpen = `sqlite.Open(cmp.Or(os.Getenv("DATABASE_PATH"), "app.db"))`
 // projectDatabase is the database main.go registers, or "" when it
 // registers none (an API without a database).
 func projectDatabase(root string) string {
-	src, err := os.ReadFile(filepath.Join(root, "main.go"))
-	if err != nil || !dbPluginWire(dbSQLite).Already.Match(withoutComments(src)) {
+	src, _ := os.ReadFile(filepath.Join(root, "main.go"))
+	if !dbPluginWire(dbSQLite).Already.Match(withoutComments(src)) {
 		return ""
 	}
 	return detectDatabase(root)

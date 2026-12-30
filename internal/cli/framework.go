@@ -29,15 +29,7 @@ var (
 // release older than minFrameworkVersion. A project that replaces the framework
 // with a local checkout, or does not require it yet, is not checked.
 func checkFramework(root string) error {
-	src, err := os.ReadFile(filepath.Join(root, "go.mod"))
-	if err != nil || replaceAemeathRe.Match(src) {
-		return nil
-	}
-	m := requireAemeathRe.FindSubmatch(src)
-	if m == nil {
-		return nil
-	}
-	if v := string(m[1]); versionLess(v, minFrameworkVersion) {
+	if v, replaced := projectFramework(root); v != "" && !replaced && versionLess(v, minFrameworkVersion) {
 		return fmt.Errorf("this project uses Aemeath %s, and the code this CLI generates needs %s or later; run: go get github.com/naufalraism/aemeath@%s (then go mod tidy), or use an older aemeath CLI", v, minFrameworkVersion, frameworkVersion)
 	}
 	return nil
@@ -76,15 +68,9 @@ const openAPIFramework = "v0.25.0"
 // ("" when it does not require it) and whether it is replaced by a local
 // checkout (then its version says nothing).
 func projectFramework(root string) (version string, replaced bool) {
-	src, err := os.ReadFile(filepath.Join(root, "go.mod"))
-	if err != nil {
-		return "", false
-	}
-	if replaceAemeathRe.Match(src) {
-		replaced = true
-	}
+	src, _ := os.ReadFile(filepath.Join(root, "go.mod"))
 	if m := requireAemeathRe.FindSubmatch(src); m != nil {
 		version = string(m[1])
 	}
-	return version, replaced
+	return version, replaceAemeathRe.Match(src)
 }

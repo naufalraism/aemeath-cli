@@ -2,7 +2,9 @@ package cli
 
 import (
 	"bytes"
+	"cmp"
 	"embed"
+	"errors"
 	"fmt"
 	"go/format"
 	"io"
@@ -60,10 +62,7 @@ func writeFile(path string, content []byte, force bool) error {
 		return err
 	}
 	_, err = writeTo(f, content)
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-	if err != nil {
+	if err = errors.Join(err, f.Close()); err != nil {
 		_ = os.Remove(path) // half a file would refuse the next try
 	}
 	return err
@@ -109,10 +108,7 @@ var moduleLine = regexp.MustCompile(`(?m)^\s*module\s+("[^"]+"|\S+)`)
 
 // modulePath returns the module path declared in dir/go.mod, or "" if there is none.
 func modulePath(dir string) string {
-	data, err := os.ReadFile(filepath.Join(dir, "go.mod"))
-	if err != nil {
-		return ""
-	}
+	data, _ := os.ReadFile(filepath.Join(dir, "go.mod"))
 	m := moduleLine.FindSubmatch(data)
 	if m == nil {
 		return ""
@@ -123,13 +119,8 @@ func modulePath(dir string) string {
 // goVersion returns the installed toolchain as "1.27" (major.minor), falling
 // back to the version the CLI itself was built with.
 func goVersion() string {
-	out, err := exec.Command("go", "env", "GOVERSION").Output()
-	if err == nil {
-		if v := parseGoVersion(strings.TrimSpace(string(out))); v != "" {
-			return v
-		}
-	}
-	return "1.27"
+	out, _ := exec.Command("go", "env", "GOVERSION").Output()
+	return cmp.Or(parseGoVersion(strings.TrimSpace(string(out))), "1.27")
 }
 
 var goVersionRe = regexp.MustCompile(`^go(\d+\.\d+)`)

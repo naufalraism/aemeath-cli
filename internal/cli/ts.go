@@ -106,9 +106,7 @@ func generate(ctx context.Context, bin, dir string, o genOptions) (genResult, er
 		}
 	}
 	var res genResult
-	if b, err := os.ReadFile(docPath); err == nil {
-		res.openAPI = b
-	}
+	res.openAPI, _ = os.ReadFile(docPath)
 	if runErr != nil {
 		// Projects written as log.Fatal(app.Listen(...)) exit with status 1 even
 		// though Listen returned nil. The program said it wrote the files and

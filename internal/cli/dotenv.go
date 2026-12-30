@@ -26,7 +26,7 @@ func parseDotEnv(src string) ([]string, error) {
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
-		if rest, ok := strings.CutPrefix(line, "export"); ok && strings.TrimLeft(rest, " \t") != rest {
+		if rest := strings.TrimPrefix(line, "export"); strings.TrimLeft(rest, " \t") != rest {
 			line = rest
 		}
 		key, value, ok := strings.Cut(line, "=")
@@ -88,7 +88,7 @@ func plainText(src string) string {
 		return src
 	}
 	b := []byte(src[2:])
-	units := make([]uint16, 0, len(b)/2)
+	var units []uint16
 	for ; len(b) >= 2; b = b[2:] {
 		units = append(units, order.Uint16(b))
 	}

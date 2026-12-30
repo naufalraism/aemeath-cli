@@ -60,8 +60,8 @@ type resourceOpts struct {
 
 // servesDocs reports whether main.go puts the API docs at /docs.
 func servesDocs(root string) bool {
-	src, err := os.ReadFile(filepath.Join(root, "main.go"))
-	return err == nil && strings.Contains(string(withoutComments(src)), ".EnableDocs(")
+	src, _ := os.ReadFile(filepath.Join(root, "main.go"))
+	return strings.Contains(string(withoutComments(src)), ".EnableDocs(")
 }
 
 type plannedFile struct {
@@ -182,10 +182,7 @@ var forwardedRe = regexp.MustCompile("[\"'](/[^\"']*)[\"']\\s*:")
 // while developing: Vite answers a path it does not forward with a page, and
 // the client reports invalid JSON.
 func printNotForwarded(out io.Writer, root, path string) {
-	src, err := os.ReadFile(filepath.Join(root, viteConfig))
-	if err != nil {
-		return
-	}
+	src, _ := os.ReadFile(filepath.Join(root, viteConfig))
 	forwarded := forwardedRe.FindAllSubmatch(src, -1)
 	for _, m := range forwarded {
 		if strings.HasPrefix(path, string(m[1])) {
