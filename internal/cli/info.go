@@ -40,11 +40,8 @@ var (
 // versions, each with a short time limit.
 func collectInfo(ctx context.Context, dir string) projectInfo {
 	info := projectInfo{CLI: resolveVersion()}
-	if v := runQuiet(ctx, dir, "go", "env", "GOVERSION", "GOOS", "GOARCH"); v != "" {
-		f := strings.Fields(v)
-		if len(f) == 3 {
-			info.Go = f[0] + " " + f[1] + "/" + f[2]
-		}
+	if f := strings.Fields(runQuiet(ctx, dir, "go", "env", "GOVERSION", "GOOS", "GOARCH")); len(f) == 3 {
+		info.Go = f[0] + " " + f[1] + "/" + f[2]
 	}
 	gomod, err := os.ReadFile(filepath.Join(dir, "go.mod"))
 	if err != nil {
@@ -57,11 +54,10 @@ func collectInfo(ctx context.Context, dir string) projectInfo {
 	info.Framework, info.Replaced = projectFramework(dir)
 
 	info.Template = "api"
-	if main, err := os.ReadFile(filepath.Join(dir, "main.go")); err == nil {
-		if m := dbImport.FindSubmatch(withoutComments(main)); m != nil {
-			info.Database = string(m[1])
-			info.Template = "db"
-		}
+	main, _ := os.ReadFile(filepath.Join(dir, "main.go"))
+	if m := dbImport.FindSubmatch(withoutComments(main)); m != nil {
+		info.Database = string(m[1])
+		info.Template = "db"
 	}
 	if fi, err := os.Stat(filepath.Join(dir, "web")); err == nil && fi.IsDir() {
 		info.Template = "fullstack"

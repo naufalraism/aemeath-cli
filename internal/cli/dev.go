@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -147,25 +148,40 @@ func holdsSource(root string) bool {
 // that cannot be read, such as the data of a database in Docker, or that is
 // gone meanwhile, is skipped.
 func addTree(w *fsnotify.Watcher, root string) error {
-	skip := func(path string, err error) error {
-		if path != root && (errors.Is(err, fs.ErrPermission) || errors.Is(err, fs.ErrNotExist)) {
-			return nil
-		}
-		return err
-	}
 	return filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
-			return skip(path, err)
+			return passable(root, path, err)
 		}
 		if d.IsDir() {
 			if path != root && ignoredDir(d.Name()) {
 				return filepath.SkipDir
 			}
-			return skip(path, w.Add(path))
+			return passable(root, path, w.Add(path))
 		}
 		return nil
 	})
 }
+
+// passable returns err, unless it only keeps dev from a folder below root.
+func passable(root, path string, err error) error {
+	if path != root && (errors.Is(err, fs.ErrPermission) || errors.Is(err, fs.ErrNotExist)) {
+		return nil
+	}
+	return err
+}
+
+// addNewTree is addTree for a folder an event told of, which may be gone.
+func addNewTree(w *fsnotify.Watcher, root string) error {
+	if err := addTree(w, root); !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+// summaryWait is how long the program may take to write its API when it is only
+// for the summary: a slow one should not hold up the restart for long. (A
+// variable for the tests.)
+var summaryWait = 10 * time.Second
 
 // newWatcher is fsnotify.NewWatcher (a variable so a test can report errors).
 var newWatcher = fsnotify.NewWatcher
@@ -176,10 +192,6 @@ func runDev(ctx context.Context, opts devOptions) error {
 	if _, err := exec.LookPath("go"); err != nil {
 		return fmt.Errorf("the go command was not found in PATH")
 	}
-	if opts.debounce <= 0 {
-		opts.debounce = 300 * time.Millisecond
-	}
-
 	tmp, err := os.MkdirTemp("", "aemeath-dev-")
 	if err != nil {
 		return err
@@ -233,13 +245,11 @@ func runDev(ctx context.Context, opts devOptions) error {
 		if opts.tsOut != "" || wantSummary {
 			o := genOptions{outDir: opts.tsOut, noZod: opts.noZod}
 			if opts.tsOut == "" {
-				// Only for the summary: a program that is slow to reach Listen
-				// should not hold up the restart for long.
-				o.timeout = 10 * time.Second
+				o.timeout = summaryWait
 			}
 			res, err := generate(ctx, r.bin, r.dir, o)
 			switch {
-			case err != nil && ctx.Err() != nil:
+			case ctx.Err() != nil:
 				return
 			case err != nil && opts.tsOut != "":
 				say("⚠️  Could not update the TypeScript files (the server still restarts): %v", err)
@@ -259,21 +269,15 @@ func runDev(ctx context.Context, opts devOptions) error {
 					say("⚠️  %s", res.note)
 					warnedLogFatal = true
 				}
-				if wantSummary {
-					switch {
-					case res.openAPI == nil:
-						summaryOff = "the program wrote no OpenAPI document"
-						say("ℹ️  No API change summary: the program wrote no OpenAPI document (Aemeath %s or later writes it).", openAPIFramework)
-					case lastAPI != nil:
-						if changes, err := apidiff.Compare(lastAPI, res.openAPI); err == nil {
-							if s := apidiff.Summary(changes, 15); s != "" {
-								outf(opts.stdout, "%s", s)
-							}
-						}
-						lastAPI = res.openAPI
-					default:
-						lastAPI = res.openAPI
+				if wantSummary && res.openAPI == nil {
+					summaryOff = "the program wrote no OpenAPI document"
+					say("ℹ️  No API change summary: the program wrote no OpenAPI document (Aemeath %s or later writes it).", openAPIFramework)
+				} else if wantSummary {
+					if lastAPI != nil {
+						changes, _ := apidiff.Compare(lastAPI, res.openAPI)
+						outf(opts.stdout, "%s", apidiff.Summary(changes, 15))
 					}
+					lastAPI = res.openAPI
 				}
 			}
 		}
@@ -294,7 +298,7 @@ func runDev(ctx context.Context, opts devOptions) error {
 	}
 
 	watch := func(dir string) {
-		if err := addTree(watcher, dir); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := addNewTree(watcher, dir); err != nil {
 			say("⚠️  Changes in %s may go unnoticed: %v", dir, err)
 		}
 	}
@@ -308,19 +312,13 @@ func runDev(ctx context.Context, opts devOptions) error {
 		if timer != nil {
 			timer.Stop()
 		}
-		timer = time.AfterFunc(opts.debounce, func() {
+		timer = time.AfterFunc(cmp.Or(max(opts.debounce, 0), 300*time.Millisecond), func() {
 			select {
 			case trigger <- struct{}{}:
 			default:
 			}
 		})
 	}
-	defer func() {
-		if timer != nil {
-			timer.Stop()
-		}
-	}()
-
 	for {
 		select {
 		case <-ctx.Done():

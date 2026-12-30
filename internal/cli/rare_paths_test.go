@@ -190,7 +190,7 @@ func TestAppVariables(t *testing.T) {
 	for line, want := range map[string]string{
 		"app := aemeath.New()": "app", "var app = aemeath.New()": "app", "var app *aemeath.App = aemeath.New()": "app",
 		"var (\n\t\tx = 1\n\t\tsrv = aemeath.New()\n\t)\n\t_ = x": "srv", "var srv *aemeath.App\n\tsrv = aemeath.New()": "srv",
-		"x := 1\n\t_ = x\n\tapi := aemeath.New()": "api", "app, n := aemeath.New(), 1\n\t_ = n": "", "app := other.New()": "", "f(aemeath.New())": "", "app := aemeath.Old()": "", "app := New()": "", "app := f()()": "",
+		"x := 1\n\t_ = x\n\tapi := aemeath.New()": "api", "app, n := aemeath.New(), 1\n\t_ = n": "app", "n, app := 1, aemeath.New()\n\t_ = n": "", "app := other.New()": "", "f(aemeath.New())": "", "app := aemeath.Old()": "", "app := New()": "", "app := f()()": "",
 	} {
 		dir := t.TempDir()
 		write(t, dir, "main.go", "package main\n\nimport \"github.com/naufalraism/aemeath\"\n\nfunc main() {\n\t"+line+"\n\t// "+markerHandlers+"\n\t_ = app\n}\n")

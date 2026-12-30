@@ -200,7 +200,7 @@ func runNew(cmd *cobra.Command, target, module, replace, template, database stri
 	if windowsDevice.MatchString(base) {
 		return fmt.Errorf("invalid project name %q: Windows reserves it for a device, so nobody could check the project out there", base)
 	}
-	if _, err := os.Stat(target); err == nil {
+	if _, err := os.Lstat(target); err == nil { // a link to nowhere has the name too
 		return fmt.Errorf("%s already exists", target)
 	}
 
@@ -248,6 +248,7 @@ func runNew(cmd *cobra.Command, target, module, replace, template, database stri
 
 	if tpl.Resource != "" {
 		if err := generateResource(out, resourceOpts{Root: target, Name: tpl.Resource, DB: tpl.DB, Database: database, Prefix: tpl.Prefix}); err != nil {
+			_ = os.RemoveAll(target)
 			return err
 		}
 	}

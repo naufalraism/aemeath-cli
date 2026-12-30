@@ -15,13 +15,15 @@ var version = "dev"
 // resolveVersion prefers the version set at build time, then the module version
 // recorded by "go install ...@v0.1.0", and falls back to "dev".
 func resolveVersion() string {
-	if version != "dev" {
-		return version
-	}
-	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" && info.Main.Version != "(devel)" {
+	info, _ := debug.ReadBuildInfo()
+	return versionOf(version, info)
+}
+
+func versionOf(built string, info *debug.BuildInfo) string {
+	if built == "dev" && info != nil && info.Main.Version != "" && info.Main.Version != "(devel)" {
 		return info.Main.Version
 	}
-	return version
+	return built
 }
 
 // Execute runs the CLI and returns the process exit code.

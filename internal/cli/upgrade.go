@@ -46,7 +46,7 @@ func goLatest(ctx context.Context, module string) (string, error) {
 		return "", fmt.Errorf("looking up the latest %s: %v: %s", module, err, firstLine(strings.TrimSpace(errs.String())))
 	}
 	var m struct{ Version string }
-	if err := json.Unmarshal(out.Bytes(), &m); err != nil || m.Version == "" {
+	if _ = json.Unmarshal(out.Bytes(), &m); m.Version == "" {
 		return "", fmt.Errorf("looking up the latest %s: unexpected answer %q", module, firstLine(out.String()))
 	}
 	return m.Version, nil
@@ -63,7 +63,7 @@ func goSource(ctx context.Context, module, version string) (string, error) {
 		return "", fmt.Errorf("downloading %s@%s: %v: %s", module, version, err, firstLine(strings.TrimSpace(errs.String()+out.String())))
 	}
 	var m struct{ Dir string }
-	if err := json.Unmarshal(out.Bytes(), &m); err != nil || m.Dir == "" {
+	if _ = json.Unmarshal(out.Bytes(), &m); m.Dir == "" {
 		return "", fmt.Errorf("downloading %s@%s: unexpected answer %q", module, version, firstLine(out.String()))
 	}
 	return m.Dir, nil
@@ -104,7 +104,7 @@ func upgradeTarget(project, to string) (string, error) {
 		}
 		target = to
 	}
-	if project != "" && !versionLess(project, target) {
+	if !versionLess(project, target) { // "" is older than any
 		return "", nil
 	}
 	return target, nil
@@ -133,7 +133,7 @@ func changelogNotes(changelog, from, to string) string {
 		if m := release.FindStringSubmatch(line); m != nil {
 			flush()
 			version = "v" + m[1]
-			inRange = (from == "" || versionLess(from, version)) && !versionLess(to, version)
+			inRange = versionLess(from, version) && !versionLess(to, version)
 			continue
 		}
 		if title, ok := strings.CutPrefix(line, "### "); ok {
@@ -227,8 +227,10 @@ func runUpgrade(ctx context.Context, dir string, apply bool, to string, out io.W
 	if err != nil {
 		return err
 	}
-	changelog, _ := os.ReadFile(filepath.Join(src, "CHANGELOG.md"))
-	if notes := changelogNotes(string(changelog), v.project, target); notes != "" {
+	changelog, err := os.ReadFile(filepath.Join(src, "CHANGELOG.md"))
+	if err != nil {
+		outf(out, "\n⚠️  The CHANGELOG of %s could not be read (%v): look for breaking changes and security notes at https://%s/releases\n", target, err, frameworkModule)
+	} else if notes := changelogNotes(string(changelog), v.project, target); notes != "" {
 		outf(out, "\nRead before upgrading from %s to %s (from the framework's CHANGELOG):\n\n%s\n", orUnknown(v.project), target, notes)
 	} else {
 		outf(out, "\nNo breaking changes or security notes between %s and %s.\n", orUnknown(v.project), target)
