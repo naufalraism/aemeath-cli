@@ -10,6 +10,7 @@
 - **`aemeath new` leaves nothing behind wherever the disk gets full.** When it happened while the first resource was written, half a project stayed, and the same command was then refused because the folder "already exists".
 - **`aemeath new` keeps a link that has the name of the project**, when the folder it points to is not there. It was deleted.
 - **`aemeath upgrade` says when the CHANGELOG cannot be read.** It said "No breaking changes or security notes".
+- **`aemeath generate` finds the app in `app, port := aemeath.New(), 3000`** and registers what it writes there. It printed the lines to add instead.
 
 ## [0.20.0] - 2026-12-28
 
